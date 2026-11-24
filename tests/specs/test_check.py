@@ -23,6 +23,7 @@ Exit: 0 all pass, 1 any fail. Prints one line per failure, prefixed FAIL.
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -156,29 +157,77 @@ def case_extra_sections_ignored() -> None:
 
 
 def case_unknown_type_refused() -> None:
+    """A type with no readable ladder is refused, and the message names the real ones."""
     titles = titles_in_ladder("spec")
     p = write_tmp(doc_with(titles))
     rc, out = run(str(p), "--type", "nonsense")
     if rc != 2:
         fail("bad_type", f"expected exit 2, got {rc}")
-    if "spec, system-design or architecture" not in out:
-        fail("bad_type_msg", f"message does not name the types: {out.strip()}")
+    if "no ladder for" not in out:
+        fail("bad_type_msg", f"message does not refuse the type: {out.strip()}")
+    if "spec.md" not in out:
+        fail("bad_type_hint", f"message does not name a real ladder: {out.strip()}")
+    rc, out = run(str(p), "--type", "../../etc/passwd")
+    if rc != 2:
+        fail("bad_type_path", f"a path as --type must be refused, got {rc}: {out.strip()}")
     p.unlink()
 
 
+def case_empty_ladder_refused() -> None:
+    """A ladder that parses to zero rungs would report OK on every doc, forever."""
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td) / "specs"
+        (root / "scripts").mkdir(parents=True)
+        (root / "references").mkdir()
+        shutil.copy2(CHECK, root / "scripts" / "check.sh")
+        (root / "references" / "spec.md").write_text(
+            "# Ladder with no rungs\n\nNothing numbered here.\n"
+        )
+        doc = Path(td) / "doc.md"
+        doc.write_text("## Anything\n- x\n")
+        for args, name in (
+            ((str(doc), "--type", "spec"), "empty_ladder_check"),
+            (("--list", "--type", "spec"), "empty_ladder_list"),
+        ):
+            p = subprocess.run(
+                ["bash", str(root / "scripts" / "check.sh"), *args],
+                capture_output=True,
+                text=True,
+            )
+            out = p.stdout + p.stderr
+            if p.returncode != 2:
+                fail(name, f"expected exit 2, got {p.returncode}: {out.strip()}")
+            elif "no rungs" not in out:
+                fail(name, f"does not name the cause: {out.strip()}")
+
+
 def case_real_docs_pass() -> None:
-    """Docs already locked in this repo must stay green — the R-prefix case, live."""
+    """A repo doc that carries ladder sections must pass — the R-prefix case, live.
+
+    A doc with none of the titles is a different kind of page (mechanism, playbook) and
+    is skipped by name; one that carries some must carry all, or the ladder is not the
+    requirement its own docs are held to.
+    """
     specs = sorted((REPO_ROOT / ".agents" / "specs").glob("*.md"))
     if not specs:
+        fail("real_docs", "no .agents/specs/*.md to check the checker against")
         return
+    titles = set(titles_in_ladder("spec"))
+    judged = 0
     for doc in specs:
+        headers = {
+            re.sub(r"^R[0-9]+ ", "", line.lstrip("#").strip())
+            for line in doc.read_text().splitlines()
+            if line.startswith("#")
+        }
+        if not headers & titles:
+            continue  # not a spec doc: named reason, not a silent pass
+        judged += 1
         rc, out = run(str(doc), "--type", "spec")
-        if rc == 1 and "MISSING" in out:
-            # A non-spec doc (e.g. a mechanism page) legitimately lacks spec sections;
-            # only a doc that is mostly there should be judged. Record, don't fail hard.
-            continue
-        if rc == 2:
-            fail(f"real_{doc.name}", f"exit 2 on a readable doc: {out.strip()}")
+        if rc != 0:
+            fail(f"real_{doc.name}", f"exit {rc} on a doc carrying ladder sections: {out.strip()}")
+    if judged == 0:
+        fail("real_docs", "no repo doc carries ladder sections; the live check proved nothing")
 
 
 def main() -> int:
@@ -191,6 +240,7 @@ def main() -> int:
         case_na_counts_as_complete,
         case_extra_sections_ignored,
         case_unknown_type_refused,
+        case_empty_ladder_refused,
         case_real_docs_pass,
     ):
         try:

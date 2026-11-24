@@ -111,7 +111,8 @@ cache in the trust path.
   pinentry-mac's `canUseKeychain` is *presumed* to derive from the same option, but its
   current source was not read.
 - Does `pinentry_mac` from nixpkgs install cleanly on darwin? `brew` is absent on the
-  reference machine; `nixpkgs#pinentry_mac` (1.3.1.1) is the route, and the repo rule is
+  reference machine; `nixpkgs#pinentry_mac` is the route (reported as 1.3.1.1 by a package
+  index, not installed here), and the repo rule is
   that the flake owns the recipe.
 - Is a Keychain item's **trusted-app list readable without an approval**? If yes, a
   pre-flight check is nearly free; if no, it costs a dialog and buys much less.

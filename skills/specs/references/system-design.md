@@ -15,16 +15,16 @@ The bold title is the canonical section title — keep it verbatim as the doc's 
 1. **Components & ownership** — `show` — Every component with a one-line job and an owner (a
    system area, a team-size-1, a boundary). A component with no owner is a leak. Ask: what does
    this component *refuse* to do?
-2. **Data model** — `ask` — The persistent state and its shape. Per entity: who writes it, who
-   reads it, what happens on a stale read. Edge input: the record with every optional field
-   empty — accepted, defaulted, or rejected?
-3. **Boundaries & interfaces** — `ask` — The contract between every pair of components. If two
-   components share a schema, freeze it here; that is the boundary that keeps them independent.
-4. **Failure modes** — `ask` — Per component: behaviour when its dependency is down, slow, or
-   returns garbage. Fail-closed vs fail-open is a decision, not a default. Name the one failure
-   that would wreck the product.
-5. **Scale assumptions** — `ask` — The orders of magnitude the design assumes: simultaneous
-   users, write rate, data size. A design silent on scale is a design that breaks at 10×.
+2. **Data model** — `ask` — What is the persistent state, and who may write each part of it?
+   Then per entity: who reads it, what a stale read returns, and whether the record with every
+   optional field empty is accepted, defaulted, or rejected.
+3. **Boundaries & interfaces** — `ask` — Which pairs of components share a schema that must be
+   frozen here? That shared schema is the boundary keeping them independent.
+4. **Failure modes** — `ask` — What does each component do when its dependency is down, slow, or
+   returns garbage? Fail-closed vs fail-open is a decision, not a default. Which single failure
+   would wreck the product?
+5. **Scale assumptions** — `ask` — What orders of magnitude does this design assume: simultaneous
+   users, write rate, data size? A design silent on scale breaks at 10×.
 
 ## Contract rung (last, before lock)
 
