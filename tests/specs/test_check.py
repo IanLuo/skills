@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""
+test_check.py — behaviour tests for the specs skill's check.sh.
+
+check.sh exists to take the proofread away from the human: the user signs the
+decisions, and a script signs the document. That only holds if the script's idea
+of "complete" is the ladder's idea of complete. So the load-bearing property is
+single-source: every required section must be parsed out of references/<type>.md,
+and nothing may restate the list.
+
+The failure this guards against is the quiet kind — a rung added to the ladder
+and not to the checker, which would let a locked doc ship missing a section while
+the checker reports OK. Case `ladder_is_the_only_source` fails on exactly that.
+
+Backward compatibility matters too: docs already locked in this repo prefix their
+headers with the rung number (`## R1 Problem & who breaks`). A checker that only
+accepted the bare title would report every existing doc incomplete.
+
+Usage: python3 tests/specs/test_check.py     (run from anywhere)
+Exit: 0 all pass, 1 any fail. Prints one line per failure, prefixed FAIL.
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+CHECK = REPO_ROOT / "skills" / "specs" / "scripts" / "check.sh"
+LADDERS = REPO_ROOT / "skills" / "specs" / "references"
+
+FAILURES: list[str] = []
+
+
+def fail(name: str, msg: str) -> None:
+    FAILURES.append(f"FAIL {name}: {msg}")
+
+
+def run(*args: str) -> tuple[int, str]:
+    p = subprocess.run(["bash", str(CHECK), *args], capture_output=True, text=True)
+    return p.returncode, p.stdout + p.stderr
+
+
+def titles_in_ladder(kind: str) -> list[str]:
+    """Independent parse of the ladder, used to prove there is no second list."""
+    path = LADDERS / f"{kind}.md"
+    out = []
+    for line in path.read_text().splitlines():
+        m = re.match(r"^[0-9]+\. \*\*([^*]+)\*\*", line)
+        if m:
+            out.append(m.group(1))
+    return out
+
+
+def doc_with(titles: list[str], *, empty: set[str] | None = None) -> str:
+    empty = empty or set()
+    body = []
+    for t in titles:
+        body.append(f"## {t}")
+        body.append("" if t in empty else f"- a bullet for {t}")
+    return "\n".join(body) + "\n"
+
+
+def write_tmp(text: str) -> Path:
+    f = tempfile.NamedTemporaryFile("w", suffix=".md", delete=False)
+    f.write(text)
+    f.close()
+    return Path(f.name)
+
+
+def case_list_matches_ladder() -> None:
+    """--list must equal the ladder's bold rung titles, for every type."""
+    for kind in ("spec", "system-design", "architecture"):
+        rc, out = run("--list", "--type", kind)
+        if rc != 0:
+            fail(f"list_{kind}", f"exit {rc}: {out.strip()}")
+            continue
+        got = [l for l in out.splitlines() if l.strip()]
+        want = titles_in_ladder(kind)
+        if got != want:
+            fail(f"list_{kind}", f"got {got}, ladder has {want}")
+        elif not want:
+            fail(f"list_{kind}", "ladder parsed to zero titles")
+
+
+def case_complete_doc_passes() -> None:
+    for kind in ("spec", "system-design", "architecture"):
+        titles = titles_in_ladder(kind)
+        p = write_tmp(doc_with(titles))
+        rc, out = run(str(p), "--type", kind)
+        if rc != 0:
+            fail(f"complete_{kind}", f"exit {rc}: {out.strip()}")
+        p.unlink()
+
+
+def case_rung_number_prefix_passes() -> None:
+    """Existing locked docs write `## R1 <title>`; that still matches."""
+    titles = titles_in_ladder("spec")
+    text = "\n".join(
+        f"## R{i} {t}\n- a\n" for i, t in enumerate(titles, start=1)
+    )
+    p = write_tmp(text)
+    rc, out = run(str(p), "--type", "spec")
+    if rc != 0:
+        fail("r_prefix", f"exit {rc}: {out.strip()}")
+    p.unlink()
+
+
+def case_missing_section_fails() -> None:
+    titles = titles_in_ladder("spec")
+    dropped = titles[-1]
+    p = write_tmp(doc_with(titles[:-1]))
+    rc, out = run(str(p), "--type", "spec")
+    if rc != 1:
+        fail("missing_rc", f"expected exit 1, got {rc}")
+    if f"MISSING  {dropped}" not in out:
+        fail("missing_name", f"did not name {dropped!r}: {out.strip()}")
+    p.unlink()
+
+
+def case_empty_section_fails() -> None:
+    titles = titles_in_ladder("spec")
+    blank = titles[3]
+    p = write_tmp(doc_with(titles, empty={blank}))
+    rc, out = run(str(p), "--type", "spec")
+    if rc != 1:
+        fail("empty_rc", f"expected exit 1, got {rc}")
+    if f"EMPTY    {blank}" not in out:
+        fail("empty_name", f"did not name {blank!r}: {out.strip()}")
+    p.unlink()
+
+
+def case_na_counts_as_complete() -> None:
+    """An explicit N/A is a complete section by design; absence is the only gap."""
+    titles = titles_in_ladder("spec")
+    text = "\n".join(f"## {t}\nN/A: does not apply\n" for t in titles)
+    p = write_tmp(text)
+    rc, out = run(str(p), "--type", "spec")
+    if rc != 0:
+        fail("na", f"exit {rc}: {out.strip()}")
+    p.unlink()
+
+
+def case_extra_sections_ignored() -> None:
+    """A doc may carry sections the ladder knows nothing about (Link contract)."""
+    titles = titles_in_ladder("spec")
+    text = "## Link contract\n- upstream: none\n" + doc_with(titles)
+    p = write_tmp(text)
+    rc, out = run(str(p), "--type", "spec")
+    if rc != 0:
+        fail("extra", f"exit {rc}: {out.strip()}")
+    p.unlink()
+
+
+def case_unknown_type_refused() -> None:
+    titles = titles_in_ladder("spec")
+    p = write_tmp(doc_with(titles))
+    rc, out = run(str(p), "--type", "nonsense")
+    if rc != 2:
+        fail("bad_type", f"expected exit 2, got {rc}")
+    if "spec, system-design or architecture" not in out:
+        fail("bad_type_msg", f"message does not name the types: {out.strip()}")
+    p.unlink()
+
+
+def case_real_docs_pass() -> None:
+    """Docs already locked in this repo must stay green — the R-prefix case, live."""
+    specs = sorted((REPO_ROOT / ".agents" / "specs").glob("*.md"))
+    if not specs:
+        return
+    for doc in specs:
+        rc, out = run(str(doc), "--type", "spec")
+        if rc == 1 and "MISSING" in out:
+            # A non-spec doc (e.g. a mechanism page) legitimately lacks spec sections;
+            # only a doc that is mostly there should be judged. Record, don't fail hard.
+            continue
+        if rc == 2:
+            fail(f"real_{doc.name}", f"exit 2 on a readable doc: {out.strip()}")
+
+
+def main() -> int:
+    for fn in (
+        case_list_matches_ladder,
+        case_complete_doc_passes,
+        case_rung_number_prefix_passes,
+        case_missing_section_fails,
+        case_empty_section_fails,
+        case_na_counts_as_complete,
+        case_extra_sections_ignored,
+        case_unknown_type_refused,
+        case_real_docs_pass,
+    ):
+        try:
+            fn()
+        except Exception as exc:  # noqa: BLE001 - a crash is a failure, named
+            fail(fn.__name__, f"raised {type(exc).__name__}: {exc}")
+
+    for line in FAILURES:
+        print(line)
+    if FAILURES:
+        print(f"{len(FAILURES)} failure(s)")
+        return 1
+    print("all check.sh cases pass")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

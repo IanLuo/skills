@@ -1,31 +1,31 @@
 # Architecture question ladder
 
-Read this when grilling a `--type architecture` doc (usually `ARCHITECTURE.md` or the
-held-over top-level file). One rung at a time; [judging.md](judging.md) gates each.
-
-The architecture doc is the **load-bearing structure** — layers, ownership, repo tree,
-cross-cutting concerns. It is *not* a duplicate of AGENTS.md's architecture-elevator
-(that's the index) and *not* a duplicate of system-design (that's component-level how).
-This doc holds the elevator + the rationale for *why these choices*, which init-context
-deliberately leaves to a pointer.
+Read this when grilling a `--type architecture` doc (usually `ARCHITECTURE.md`). The
+architecture doc is the **load-bearing structure** — layers, ownership, repo tree, cross-cutting
+concerns. It is *not* a duplicate of AGENTS.md's architecture-elevator (that is the index) and
+*not* a duplicate of system-design (that is component-level how). This doc holds the elevator
+plus the rationale for *why these choices*, which init-context deliberately leaves to a pointer.
 
 Contract defaults: `upstream: spec, system-design`; `referrers: dev/design tasks`.
 
+Tiers are defined once, in [spec.md](spec.md) § Tiers. This ladder is small: **one round.**
+
 ## Rungs
 
-1. **Load-bearing structure.** The 3-5 decisions that, if changed, would make large
-   parts of the repo wrong. For each: the choice, the constraint that forced it, and
-   the one alternative rejected (and why). "Because it works" is not a reason — grill.
-2. **Layers & ownership.** A one-level view of the structural layers and which owns
-   what. The boundary rule between them (who depends on whom, one direction).
-3. **Repo tree.** One line per top-level dir: its single responsibility. Deeper nesting
-   belongs only if a subdir owns an invariant the rest of the repo assumes.
-4. **Cross-cutting concerns.** Logging, auth, error model, state — the few global
-   conventions that don't belong to any one layer. Each: where the convention lives,
-   and how a new component obeys it (one-line, not a manual).
-5. **Pointers.** List the ADRs (`docs/adr/*`), CONVENTIONS.md, and system-design doc
-   that exist on disk. Point, don't describe. The agent can find these — only list
-   the ones whose *choice* matters, not every file.
+The bold title is the canonical section title — keep it verbatim as the doc's header.
+
+1. **Load-bearing structure** — `ask` — The 3–5 decisions that, if changed, would make large
+   parts of the repo wrong. Per decision: the choice, the constraint that forced it, and the one
+   alternative rejected (and why). "Because it works" is not a reason.
+2. **Layers & ownership** — `show` — A one-level view of the structural layers and which owns
+   what. The boundary rule between them: who depends on whom, one direction.
+3. **Repo tree** — `show` — One line per top-level dir: its single responsibility. Deeper
+   nesting only where a subdir owns an invariant the rest of the repo assumes.
+4. **Cross-cutting concerns** — `ask` — Logging, auth, error model, state: the few global
+   conventions that belong to no single layer. Per concern: where the convention lives, and how
+   a new component obeys it in one line, not a manual.
+5. **Pointers** — `infer` — The ADRs (`docs/adr/*`), CONVENTIONS.md, and system-design doc that
+   exist on disk. Find them; list only the ones whose *choice* matters.
 
 ## Contract rung (last, before lock)
 
@@ -34,7 +34,7 @@ Contract defaults: `upstream: spec, system-design`; `referrers: dev/design tasks
 
 ## What not to bake in
 
-No runtime commands (AGENTS.md owns verified run/build/test). No component-level data
-schemas (system-design owns them). No UI/visual guidance (design-task / design-system
-owns those). If a rung starts re-stating something a sibling doc already holds, stop and
-point to it instead — re-derive/pointers-over-contents is the discipline.
+No runtime commands (AGENTS.md owns verified run/build/test). No component-level data schemas
+(system-design owns them). No UI/visual guidance (design-task / design-system owns those). If a
+rung starts re-stating something a sibling doc already holds, stop and point to it instead —
+pointers-over-contents is the discipline.

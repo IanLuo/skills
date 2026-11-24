@@ -1,80 +1,78 @@
 # Spec question ladder
 
-Read this when grilling a `--type spec` doc. Ask one rung at a time. Don't advance to
-the next until the answer clears the gate in [judging.md](judging.md). Lead with the
-load-bearing rung — the one a fresh agent would get *wrong* without it.
+Read this when grilling a `--type spec` doc. The spec is a **root** doc — `upstream: none` in
+the contract. Its `referrers` are architecture, system-design, design-system, and any dev/design
+task that touches the scope. The structure follows the IEEE 29148 §9.6 SRS outline — a PRD is
+only the *what/why* layer; this is the complete requirements contract.
 
-The spec is a **root** doc — `upstream: none` in the contract. Its `referrers` are
-architecture, system-design, design-system, and any dev/design task that touches the
-scope. The structure follows the IEEE 29148 §9.6 SRS outline — a PRD is only the
-*what/why* layer; this is the complete requirements contract.
+## Tiers — what the human is asked, shown, or spared
 
-## Rungs (ask in order, but follow the risk)
+Every rung carries a tier. The tier decides the cost, not the dependency graph.
 
-1. **Problem & who breaks.** What breaks for whom if we do nothing? One sentence each —
-   a concrete **who** (persona, not "users") and a concrete **break** (a failure, not
-   "pain"). If you can't name both, the build is premature — keep grilling.
-2. **Non-negotiable outcome.** The single thing that, if missing, the release is a
-   failure — explicit, falsifiable ("ship 5 playable objects", not "feels fun").
-   Confirm: would a tester pass/fail this without arguing?
-3. **Scope in / out + primary flow.** What's in V1, and what's deliberately *not*. Name
-   at least three non-goals; grill each "why is this out, and what keeps it out?". Then
-   the **primary-flow walkthrough**: the one path a user takes, step by step — a fresh
-   agent should be able to follow it without asking. If there are two primary flows, you
-   have two products — make the user pick.
-4. **Acceptance criteria.** Testable bullets, one per outcome. Each must be checkable by
-   someone who didn't write it. Gherkin (Given/When/Then) where behavior is stateful; 3–8
-   per outcome. Empty/edge inputs: the smallest input that should succeed? The smallest
-   that should be rejected? Unsupported claims are dropped, not hedged.
-5. **KPIs & failure signal.** What "good" looks like in production, measured. And the ONE
-   metric that signals "this whole bet was wrong" — the off-switch. If you can't name
-   both, the outcome isn't load-bearing yet.
-6. **Non-functional requirements.** Only the ones this product can't ignore, each
-   quantified ("p95 < 200ms", "RPO = 0", "no secrets in logs"): performance, security,
-   privacy, reliability/availability, usability, observability, cost, compatibility,
-   operations. Grill: "what happens if it's 10× worse than this number?" If the answer is
-   "nothing changes," the NFR is decorative — cut it.
-7. **Assumptions & dependencies.** What we take for granted + external dependencies. For
-   each: what would invalidate it, and what do we do then? A dependency without an
-   invalidation trigger is a guess. This is a checklist, not open questions.
-8. **Data requirements.** Required inputs (what data must exist), expected outputs (what
-   must be produced), and what must survive (persistence, durability, retention). Edge:
-   the empty record — accepted, defaulted, or rejected? "What must survive" includes
-   what survives a crash or redeploy.
-9. **Rollback & recovery.** What happens when a step fails destructively? The recovery
-   path, and what "reverted" means for data and state. Fail-closed vs fail-open is a
-   decision, not a default. Name the one failure that would wreck the product.
-10. **Security & compliance.** Secrets redaction, destructive-action confirmation,
-    provenance, and the regulatory/legal obligations that actually apply. If none apply,
-    say so explicitly — don't invent a compliance section.
-11. **Verification plan.** For each acceptance criterion and each kept NFR: how it gets
-    proven — automated test, manual check, code review, observability metric. Traceable:
-    every requirement maps to a verification case. The verification plan is the bridge
-    to review-task.
+| tier | meaning | what the user does |
+|---|---|---|
+| `ask` | only the user can answer it | one line in the decision sheet, with `➡️` |
+| `show` | the agent drafts it from settled answers | vetoes a line; never asked as a question |
+| `infer` | the agent fills it; recorded, not discussed | nothing |
 
-## Design tree (dependencies)
+Budget: **≤ 6 `ask` rungs, one round, at most one follow-up round.** A spec that needs more is
+too big — split it. Five of the eleven rungs below are `ask`; the other six are drafted.
 
-The rungs are a decision tree, not a fixed queue. Work the **frontier** in rounds — ask
-every rung whose prerequisites are settled, each with `➡️ your recommended answer`;
-recompute after each round. Base edges (follow the real dependencies as answers surface
-them — a rung waits only on what it actually needs):
+## Rungs
 
-| rung | depends on |
+The bold title is the **canonical section title**: keep it verbatim as the doc's header, because
+`check.sh` and every consumer skill grep for it. The question after it is the tier and the plain
+words to ask in — ask the question, not the title.
+
+1. **Problem & who breaks** — `ask` — What breaks today, and for whom? Demand a concrete *who*
+   (a persona, not "users") and a concrete *break* (a failure, not "pain"). If neither can be
+   named, the build is premature.
+2. **Non-negotiable outcome** — `ask` — What must be true, or the release failed? Falsifiable:
+   would a tester pass or fail it without arguing?
+3. **Scope in / out + primary flow** — `ask` — What are we deliberately *not* doing, and what
+   keeps it out? At least three non-goals. Then the one path a user takes, step by step, that a
+   fresh agent could follow without asking. Two primary flows means two products — make the user
+   pick.
+4. **Acceptance criteria** — `show` — 3–8 testable bullets per outcome, checkable by someone who
+   did not write it. Gherkin where behaviour is stateful. Name the smallest input that should
+   succeed and the smallest that must be rejected.
+5. **KPIs & failure signal** — `show` — What "good" looks like in production, measured; plus the
+   one metric that says the whole bet was wrong. If neither can be named, the outcome is not
+   load-bearing yet.
+6. **Non-functional requirements** — `ask` — Ask only for the numbers this product cannot
+   ignore, each quantified ("p95 < 200ms", "RPO = 0", "no secrets in logs"): performance,
+   security, privacy, reliability, usability, observability, cost, compatibility, operations.
+   Test each: "what happens if it is 10× worse than this number?" If the answer is "nothing
+   changes", the NFR is decorative — cut it.
+7. **Assumptions & dependencies** — `show` — What we take for granted, each with the fact that
+   would invalidate it. A dependency without an invalidation trigger is a guess.
+8. **Data requirements** — `show` — Required inputs, expected outputs, and what must survive a
+   crash or redeploy. The empty record: accepted, defaulted, or rejected?
+9. **Rollback & recovery** — `ask` — What happens when a step fails destructively, and what does
+   "reverted" mean for data and state? Fail-closed vs fail-open is a decision, not a default.
+10. **Security & compliance** — `show` — Secrets redaction, destructive-action confirmation,
+    provenance, and the legal obligations that actually apply. If none apply, write
+    `N/A: <why>` — never invent a compliance section.
+11. **Verification plan** — `show` — For each acceptance criterion and each kept NFR: how it is
+    proven — automated test, manual check, code review, observability metric. Traceable: every
+    requirement maps to a case. This is the bridge to review-task.
+
+## Dependency notes — a re-check list, not a queue
+
+The rungs constrain each other; that is what keeps the doc consistent. It is **not** a schedule
+for the human, and it does not order the round: ask all `ask` rungs at once, then use this table
+only when an answer moves — re-check the rungs below the one that moved.
+
+| rung | re-check when this moves |
 |---|---|
-| R1 Problem & who breaks | — (root) |
-| R7 Assumptions & dependencies | — (root, settle early — underpins everything) |
-| R2 Non-negotiable outcome | R1 |
-| R3 Scope in / out + primary flow | R1, R2 |
-| R4 Acceptance criteria | R2, R3 |
-| R5 KPIs & failure signal | R2, R3 |
-| R6 Non-functional requirements | R2, R3 |
-| R8 Data requirements | R3, R4 |
-| R9 Rollback & recovery | R3, R8 |
-| R10 Security & compliance | R3, R4 |
-| R11 Verification plan | R4, R6 |
+| R2 outcome, R3 scope | R1 problem |
+| R4 acceptance, R5 KPIs, R6 NFRs | R2 outcome, R3 scope |
+| R8 data, R10 security | R3 scope, R4 acceptance |
+| R9 rollback | R3 scope, R8 data |
+| R11 verification | R4 acceptance, R6 NFRs |
 
-Facts are your job: before a rung that needs the environment (existing code, data,
-behavior), dispatch a sub-agent — never ask the user to recite their repo.
+Facts are your job: before a rung that needs the environment (existing code, data, behaviour),
+dispatch a sub-agent (`delegate` / Explore) — never ask the user to recite their repo.
 
 ## Contract rung (last, before lock)
 
@@ -84,14 +82,14 @@ behavior), dispatch a sub-agent — never ask the user to recite their repo.
 ## What not to bake in
 
 This doc is the *what* and *why*, never the *how*. If a rung's answer is turning into an
-implementation choice ("we'll use Postgres"), stop — that belongs in system-design, and
-its *acceptance* belongs here, not its mechanism. Component data schemas, repo layout,
-and runtime commands live in system-design / architecture / AGENTS.md, not here.
+implementation choice ("we'll use Postgres"), stop — that belongs in system-design, and its
+*acceptance* belongs here, not its mechanism. Component data schemas, repo layout, and runtime
+commands live in system-design / architecture / AGENTS.md, not here.
 
 ## Document format
 
-The locked doc follows the house agent-oriented format — bullets only, completeness
-via checklist (each rung above becomes a required non-empty section header; explicit
-`N/A:` beats absence), stable machine-greppable anchors, explicit states, freshness
-stamp. See the canonical standard:
+The locked doc follows the house agent-oriented format — bullets only, completeness via
+checklist (each rung's canonical title becomes a required non-empty section header; explicit
+`N/A:` beats absence), stable machine-greppable anchors, explicit states, freshness stamp. See
+the canonical standard:
 [`../skill-man/references/doc-format.md`](../skill-man/references/doc-format.md).

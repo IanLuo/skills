@@ -1,6 +1,6 @@
 ---
 name: specs
-description: Interactively elicit decisions as a decision tree — frontier rounds, each with a recommended answer — and LOCK them into a durable formal spec, system-design, or architecture doc. The spec is the complete requirements contract (problem, outcome, scope+flow, acceptance criteria, KPIs, NFRs, assumptions, data, rollback, security, verification — IEEE 29148 §9.6 shape). After a session → regrill reads the evidence, re-asks only the decisions it strained, and re-locks. Many tasks → batch mode settles shared rungs once. The lock stamps a contract (upstream/referrers) at the top. Use for "write a spec", "spec this task before building", "lock the requirements", "what are the NFRs / assumptions / data requirements", "update the architecture doc", "what's our system design", "re-open the spec", "regrill the spec", "what did the session disprove". Do NOT use for repo indexing (init-context), one-shot research, visual design (design-task), or doc-vs-code review (review-task).
+description: Interactively elicit decisions as a short decision sheet — every line carries a recommended answer and every rung is tiered ask/show/infer, so the user answers at most six in one round while the rest is drafted and machine-checked. Locks them into a durable spec, system-design, or architecture doc — the complete requirements contract (IEEE 29148 §9.6 shape). After a session → regrill re-asks only the decisions the evidence strained. Many tasks → batch mode settles shared rungs once. The lock stamps an upstream/referrers contract. Use for "write a spec", "spec this task before building", "lock the requirements", "what are the NFRs / assumptions / data requirements", "update the architecture doc", "what's our system design", "re-open the spec", "regrill the spec", "what did the session disprove". Do NOT use for repo indexing (init-context), one-shot research, visual design (design-task), or doc-vs-code review (review-task).
 metadata:
   audience: personal
   domain: specification
@@ -8,9 +8,14 @@ metadata:
 
 # specs
 
-An interactive elicitation skill. The `grill` skill provides the critical-thinking
-pressure; this skill structures the answers into locked durable docs. Contents survive
-as frozen inputs until the user re-opens one with this skill.
+An interactive elicitation skill. The `grill` skill provides the critical-thinking pressure;
+this skill structures the answers into locked durable docs. Contents survive as frozen inputs
+until the user re-opens one with this skill.
+
+The document is written for the **next agent**. The user is asked only for the decisions an
+agent cannot recover from the repo — a handful, in plain words, each with a recommended answer.
+Everything else is drafted, and a script checks the document. That split is the whole design:
+the user signs the decisions, the machine signs the document, nobody proofreads prose.
 
 Three doc types, one skill. Pick or infer the type:
 
@@ -20,8 +25,8 @@ Three doc types, one skill. Pick or infer the type:
 | `system-design` | [references/system-design.md](references/system-design.md) | upstream spec; referrers architecture, design-system |
 | `architecture` | [references/architecture.md](references/architecture.md) | upstream spec + system-design; referrers dev/design tasks |
 
-Two modes, one ritual. The type picks the ladder; the mode picks whether the session
-came before or after the lock.
+Two modes, one ritual. The type picks the ladder; the mode picks whether the session came before
+or after the lock.
 
 | mode | fires on | ladder |
 |---|---|---|
@@ -33,151 +38,146 @@ came before or after the lock.
 ### 1. Pick or infer the type
 
 Explicit `--type` arg, or infer from the request: "requirements/scope/acceptance/NFR/
-assumptions/data/rollback/security" → `spec`, "components/interfaces/data" →
-`system-design`, "structure/layers/repo tree" → architecture. Confirm the inferred
-type with the user before starting.
+assumptions/data/rollback/security" → `spec`, "components/interfaces/data" → `system-design`,
+"structure/layers/repo tree" → architecture. Confirm the inferred type with the user before
+starting.
 
-**Re-entry has two shapes.** The user reports a change → show the locked doc, say
-"locked at `<sha>` on `<date>`," and re-elicit **only** the rungs the change alters. If
-nothing changed, stop. A session ran since the lock → that is `regrill`, not re-entry:
-evidence in, a verdict per decision, one page, re-lock. Read
-[references/regrill.md](references/regrill.md) before you ask anything — the questions and
-the doc sections differ.
+**Re-entry has two shapes.** The user reports a change → show the locked doc, say "locked at
+`<sha>` on `<date>`," and re-elicit **only** the rungs the change alters. If nothing changed,
+stop. A session ran since the lock → that is `regrill`, not re-entry: evidence in, a verdict per
+decision, one page, re-lock. Read [references/regrill.md](references/regrill.md) before you ask
+anything.
 
-**On a resume where your own context is older than the repo, verify the chain on disk
-before asking the first rung.** Use `search_files` (`target='files'`) on the doc you
-intend to resume, `git log --oneline -5`, and a `grep -rn "locked:"` over the doc root. The contract
-may have moved on without you: a different doc at a different level (`spec.md`
-instead of `prd.md`), a different lock family (`specs:locked` where you expect
-`prd:locked`), and the rungs you were about to ask already frozen inside it. Grepping
-only the marker name you expect returns nothing and reads as "unlocked" when the work
-is in fact frozen — so re-eliciting a rung that `spec.md` already answers reconstructs
-a decision the user has made and burns their attention on it. Same check applies when
-the doc you were resuming no longer exists: say so and ask which doc the work continues
-in, rather than continuing the ladder against a stale path.
+**On a resume where your own context is older than the repo, verify the chain on disk before
+asking the first decision.** `git log --oneline -5`, `grep -rn "locked:"` over the doc root, and a
+read of the doc you intend to resume. The contract may have moved: a different doc at a different
+level, a different lock family (`specs:locked` where you expect `prd:locked`), and the rungs you
+were about to ask already frozen inside it. Grepping only the marker name you expect returns
+nothing and reads as "unlocked" while the work is frozen — so you reconstruct a decision the user
+has already made and spend their attention on it. Same check when a skill name in the request no
+longer exists (a rename): load the successor and read *its* ladder, because rungs, question format
+and lock marker all move with it.
 
-**The same staleness hits a skill, not just a doc.** `/prd` was superseded by `specs` —
-when a skill invocation names a skill the registry no longer has, `skill_view` fails with
-"not found" and lists the live names. That failure is the rename signal: load the successor
-named in the list (`specs`, here) and read *its* ladder before asking anything, because the
-rungs, the question format and the lock marker all moved with it. Continuing to elicit from
-the ladder text in your own context, against a handoff written when the old skill was live,
-produces drafts the user has already locked and questions they answered months ago.
+**Many tasks (a batch) → batch mode.** Settle the rungs the tasks share — scope, NFRs, data
+assumptions — **once**, as one decision sheet, then elicit each task's private rungs. If an
+upstream doc already freezes the shared answers, cite it, never re-ask. If the batch shares
+scope/NFRs and no upstream exists, that is the signal to lock the upstream (architecture /
+system-design) before the task specs.
 
-**Many tasks (a batch) → batch mode.** Grep `<!-- specs:locked:` first. Settle the
-rungs the tasks share — scope, NFRs, data assumptions — **once**, then elicit each
-task's private rungs. If an upstream doc already freezes the shared answers, cite it,
-never re-ask. If the batch shares scope/NFRs and no upstream exists, that is the
-signal to lock the upstream (architecture / system-design) before the task specs.
+### 2. Ask the decisions
 
-### 2. Elicit + draft, as a decision tree
+In `regrill` mode the round shape differs — verdicts per locked section, not decisions. Use
+[references/regrill.md](references/regrill.md).
 
-In `regrill` mode the round shape differs — verdicts per locked section, not a frontier.
-Use [references/regrill.md](references/regrill.md); the page vocabulary is the same.
+Read the ladder for the type. Every rung carries a **tier** — `ask`, `show` or `infer` — and the
+tier decides whether the user sees it. The dependency notes in the ladder decide *consistency*,
+never the order of questions.
 
-Read the ladder for the type. Its rungs are a **decision tree** — each rung has
-prerequisites (the spec ladder maps them explicitly; shorter ladders follow their
-order — each rung depends on the ones before it). Work the **frontier** in rounds:
+**One round, at most two.** Put every `ask` rung in a single decision sheet and send it once:
 
-- The **frontier** = every rung whose prerequisites are settled — the ones you can ask
-  now without guessing at answers you haven't heard yet.
-- **Ask the whole frontier in one round.** Number each rung and give **your recommended
-  answer** (`➡️`) so the user can mostly say yes/no — they push back only where they
-  disagree. Format:
-  `❓ R<#> · <rung title>: <question, with concrete options> → ➡️ <your recommended answer>`
-- **Render each round with `annotate`, not chat.** Load the `annotate` skill and build
-  the round with `../annotate/scripts/build-artifact.py` — the artifact IS the question.
-  One element per rung with a stable `data-anchor`; recommendation included. The user
-  annotates the rungs on the page and pastes the feedback JSON; resolve each line back
-  to its rung before recomputing the frontier. Later rounds = new artifacts built with
-  `--prev`: each annotated rung carried as a `.ev.user` thread paired with your
-  `.ev.agent` answer, settled rungs retired explicitly. Plain chat questions are the
-  fallback only when annotate cannot run.
-- **Write the round to be read, not parsed.** Content in plain, controlled English —
-  the house style, about 80% of the way to ASD-STE100: short sentences, one idea each,
-  active voice, no idiom, no jargon. A rung is one line of context, one concrete
-  question with options, one `➡️` recommendation. Where structure helps, draw it — the
-  rung tree with the frontier marked, the contract graph — as inline SVG/CSS only
-  (annotate's page must stay self-contained on `file://`). Settled-vs-open is already
-  visual: use annotate's `data-status` pills, not prose.
-- **Batch: shared rungs once, task rungs per task.** In batch mode the shared rungs are
-  their own first round — one annotate page for the batch, not one per task. Lock them
-  where they belong (the upstream doc, or the first task's spec) before task rounds
-  start. Each task then gets its own page with only its private rungs; a shared rung
-  appears as a settled note whose answer cites the frozen doc — re-asking it is a fail.
-- **Advise once per round.** Before the user answers, load `advisor` and give one view on
-  the whole round, not one per rung. Put it in the artifact or the chat message, above the
-  rungs. If a round has more than about five rungs, or a rung needs a fact only the user
-  holds, give that rung its own block. The advisor view informs the user; it never settles
-  a rung. Only the user's answer settles it.
-- Wait for answers, recompute the frontier (settled answers unblock downstream rungs),
-  ask the next round — on a new annotate artifact.
+```text
+Round 1 · 5 decisions · ~2 min     reply "ok", or name the numbers you change
+1. What breaks today, and for whom?               ➡️ <one line>
+2. What must be true, or the release failed?      ➡️ <one line>
+3. What are we deliberately not doing?            ➡️ <one line>
+4. What must never be slow, unsafe, or lost?      ➡️ <one line>
+5. If a step fails destructively, what survives?  ➡️ <one line>
+```
 
-**Facts are your job, never the user's.** Before a rung that needs a fact from the
-environment (what the codebase already does, existing data, current behavior), dispatch
-a sub-agent (`delegate` / Explore) to find it — never make the user recite their repo.
-An unresolved fact is an unsettled prerequisite: rungs downstream wait on it, the rest
-of the frontier is asked now.
+- **`ok` accepts every line.** Silence on a line accepts it. Only disagreement costs words.
+- **Ask the ladder's plain question, not the rung's canonical title.** The title is the doc's
+  header; the question is the user's vocabulary. "What breaks today?" — never "R1 Problem & who
+  breaks".
+- **Every line carries `➡️`**, so answering is yes/no, and one screen holds the whole round. A
+  sixth decision is the signal the spec is too big — split it.
+- After the answers: draft the `show` rungs, list them **one line each** for veto, and fill
+  `infer` silently. The user is vetoing, not review-typing.
+- **The second round exists only for rungs an answer moved** — the ladder's re-check notes. It is
+  usually empty. Re-asking a settled rung is the failure this shape exists to prevent.
+- **Never paste the drafted doc for proofread.** It is written for the next agent; `check.sh` in
+  step 3 verifies it. Show a line, not a section. When the user does want to read it, show one
+  section at a time, not the file.
+- **Facts are your job, never the user's.** Before a decision that needs the environment (what the
+  codebase already does, existing data, current behaviour), dispatch a sub-agent (`delegate` /
+  Explore) — never ask the user to recite their repo. An unresolved fact blocks only the rungs
+  downstream of it; ask the rest now.
+- **Annotate only when a decision needs a picture** — a diff, a flow, a tree. Then build the page
+  with `../annotate/scripts/build-artifact.py` and resolve the pasted feedback per element, so a
+  correction re-elicits the rung it names. A five-line decision sheet does not need a browser
+  round-trip.
+- **Advise once, when it earns it** — the user asks, or a line carries a real tradeoff. Load
+  `advisor`, give one view on the round above the decisions. It informs; it never settles a line.
+  Only the user's answer settles one.
 
 Each answer must clear the gate in [references/judging.md](references/judging.md) — not
-recoverable by one command/read, something a fresh agent would get *wrong* (not slow)
-without, edge cases handled or parked. As rungs clear, draft their sections, show them,
-get explicit accept — concrete, no hedging.
+recoverable by one command/read, something a fresh agent would get *wrong* (not slow) without,
+edge cases handled or parked. That gate is **yours to apply**, once, before the lock. It is not a
+document the user reads.
 
-**Completeness is the checklist, not the order.** The tree decides *when* each rung is
-asked; it does not excuse any rung. All rungs must be settled before lock — a rung that
-doesn't apply is locked as explicit `N/A:`.
+**Completeness is the ladder, not the round.** The tiers decide who answers; they excuse no rung.
+Every rung ends as a non-empty section or an explicit `N/A: <why>`.
 
-### 3. Lock
+### 3. Write the doc, then check it
 
-When the whole ladder **plus** the contract rung clears, run:
+Write the doc to the house format — every rung's canonical title as a `## ` header, bullets only,
+`N/A:` over absence ([../skill-man/references/doc-format.md](../skill-man/references/doc-format.md)).
+Then check it mechanically instead of asking the user to read it:
+
+```bash
+bash ../specs/scripts/check.sh <doc> --type <spec|system-design|architecture>
+```
+
+It reads the ladder — the only definition of the required sections — and prints `MISSING` or
+`EMPTY` per gap. Non-zero means the doc is not lockable yet. `--list` prints the required
+sections.
+
+### 4. Lock
+
+When `check.sh` passes and the contract rung is settled, run:
 
 ```bash
 ../specs/scripts/lock.sh <doc> --type <t> \
     --upstream <comma docs> --referrers <comma docs> [--force]
 ```
 
-`--force` rotates an existing lock to the current sha + date, and replaces a lock
-marker this script did not write — another regime's (`design:locked:`), or its own
-shape without the `type=` it reads. Without it both refuse, so you can't clobber a
-frozen doc by accident.
+`--force` rotates an existing lock to the current sha + date, and replaces a lock marker this
+script did not write — another regime's (`design:locked:`), or its own shape without the `type=`
+it reads. Without it both refuse, so you can't clobber a frozen doc by accident.
 
-### 4. Hand off
+### 5. Hand off
 
-Tell the user: the doc is locked at `<sha>`. `review-task` is the skill to check
-later ("did the code do what this locked doc asked?"). Consumer skills discover this
-doc by grepping `<!-- specs:locked:` on disk.
+Tell the user: the doc is locked at `<sha>`. `review-task` is the skill to check later ("did the
+code do what this locked doc asked?"). Consumer skills discover this doc by grepping
+`<!-- specs:locked:` on disk.
 
 ## Rules
 
-- **Lock = frozen input.** Once `lock.sh` writes the marker, the doc is a decision a
-  fresh agent must obey, not re-litigate. Changing it requires the user re-run this
-  skill with `--force` — never hand-edit the body or marker.
-- **Contract before body.** The contract rung gates the lock — `upstream` must be
-  `none` or name locked docs that exist; `referrers` are confirmed with the user.
-- **Recommended answer on every rung.** Give `➡️ your recommendation` so the user can
-  say yes/no — never an open-ended question without a position to push back on.
-- **Grill on the page.** Every frontier round is an `annotate` artifact, not a chat
-  message. Pasted feedback resolves back to its rung: "yes" or silence → settled with
-  the recommendation; a correction → re-elicit that rung. An annotated-but-unanswered
-  rung is unresolved — it blocks its downstream rungs like any other unsettled
-  prerequisite.
-- **Grill content is written to be read.** Controlled plain English, short sentences,
-  no jargon; diagrams as inline SVG where structure helps; `data-status` pills carry
-  the state. A reader gets the rung in one pass, not three.
-- **Facts are your job.** Dispatch a sub-agent (`delegate`/Explore) for anything
-  lookup-able; never ask the user to recite their own codebase.
-- **Tree order, checklist completeness.** The frontier decides *when* a rung is asked;
-  the checklist decides *that* all rungs are settled. Neither excuses skipping a rung.
-- **Once per batch, not per task.** Shared rungs are asked once and locked where they
-  belong; task rungs are asked per task. Re-asking a frozen answer — in another task or
-  another session — is the fail this rule exists to prevent.
-- **A session's evidence re-opens the doc, not the user's mood.** Re-grill asks only the
-  decisions the evidence strained; a decision the session never touched stays locked.
-  Facts first, then verdicts, then questions.
+- **Lock = frozen input.** Once `lock.sh` writes the marker, the doc is a decision a fresh agent
+  must obey, not re-litigate. Changing it requires the user re-run this skill with `--force` —
+  never hand-edit the body or marker.
+- **Contract before body.** The contract rung gates the lock — `upstream` must be `none` or name
+  locked docs that exist; `referrers` are confirmed with the user.
+- **Recommended answer on every line.** Give `➡️` so the user can say yes or no — never an
+  open-ended question without a position to push back on.
+- **One sheet, one screen, at most two rounds.** The tier, not the dependency graph, decides what
+  is asked. Rungs that need no user input are drafted, never interviewed.
+- **The user signs decisions; the script signs the document.** `check.sh` is the completeness
+  gate. Never ask a human to proofread the doc for coverage.
+- **Plain words in the question, canonical titles in the doc.** Controlled English, one idea per
+  line, diagrams as inline SVG when structure helps.
+- **Facts are your job.** Dispatch `delegate`/Explore for anything lookup-able; never ask the user
+  to recite their own codebase.
+- **Tier order, ladder completeness.** The tiers decide *who* answers; the ladder decides *that*
+  all rungs are settled. Neither excuses a skip.
+- **Once per batch, not per task.** Shared rungs are asked once and locked where they belong; task
+  rungs are asked per task. Re-asking a frozen answer — in another task or another session — is
+  the fail this rule exists to prevent.
+- **A session's evidence re-opens the doc, not the user's mood.** Re-grill asks only the decisions
+  the evidence strained; a decision the session never touched stays locked. Facts first, then
+  verdicts, then questions.
 - Add only what a fresh agent can't derive — concrete frozen decisions, not recoverable
   boilerplate. Prefer pointers to existing docs over restating them.
 - **What this skill owns:** the elicitation ritual + the lock. **Not:** the index (init-context),
-  the implementation (dev-task), the visual artifact (design-task), or the drift-vs-code
-  review (review-task). Task-level breakdown is dev-task's job — this skill stops at the
-  complete requirements-spec.
+  the implementation (dev-task), the visual artifact (design-task), or the drift-vs-code review
+  (review-task). Task-level breakdown is dev-task's job — this skill stops at the complete
+  requirements spec.
