@@ -113,6 +113,11 @@ quick summary; `cred help run` shows the run-specific help.
 command reference — every flag, exit codes, profile format, worked examples,
 and troubleshooting.
 
+**Read [references/store-options.md](references/store-options.md) when** the
+Keychain is the problem — an unexpected `Always Allow`, a Linux agent that cannot
+open a window, or a question about using 1Password, the Passwords app or GPG as
+the store instead. It records what was ruled out and on what evidence.
+
 ## Profile format
 
 `~/.config/cred/profiles/<name>.env` — plaintext, agent-readable by design:
