@@ -76,12 +76,13 @@ never the order of questions.
 **One round, at most two.** Put every `ask` rung in a single decision sheet and send it once:
 
 ```text
-Round 1 · 5 decisions · ~2 min     reply "ok", or name the numbers you change
-1. What breaks today, and for whom?               ➡️ <one line>
-2. What must be true, or the release failed?      ➡️ <one line>
-3. What are we deliberately not doing?            ➡️ <one line>
-4. What must never be slow, unsafe, or lost?      ➡️ <one line>
-5. If a step fails destructively, what survives?  ➡️ <one line>
+Round 1 · 5 decisions + contract · ~2 min   reply "ok", or name what you change
+1. What breaks today, and for whom?               ➡️ <recommendation, 25 words>
+2. What must be true, or the release failed?      ➡️ <recommendation, 25 words>
+3. What are we deliberately not doing?            ➡️ <recommendation, 25 words>
+4. What must never be slow, unsafe, or lost?      ➡️ <recommendation, 25 words>
+5. If a step fails destructively, what survives?  ➡️ <recommendation, 25 words>
+Contract: upstream <none|locked docs> · referrers <comma paths>
 ```
 
 - **`ok` accepts every line.** Silence on a line accepts it. Only disagreement costs words.
@@ -94,6 +95,9 @@ Round 1 · 5 decisions · ~2 min     reply "ok", or name the numbers you change
   decisions is then about 100 words, which is what makes the round cost a minute. Reasoning
   belongs in the doc, never in the sheet: a line that needs a paragraph is the wrong question,
   or two questions wearing one number.
+- **The contract rides in the same sheet** as its last line — `upstream` and `referrers` are
+  knowable before drafting, so they must not arrive as a second question once the doc is
+  written. `ok` accepts them; naming them corrects them.
 - After the answers: draft the `show` rungs, list them **one line each** for veto, and fill
   `infer` silently. The user is vetoing, not review-typing.
 - **The second round exists only for rungs an answer moved** — the ladder's re-check notes. It is
@@ -139,7 +143,8 @@ registry and never a complete doc. `--list` prints the required sections.
 
 ### 4. Lock
 
-When `check.sh` passes and the contract rung is settled, run:
+The contract was settled by the sheet's `ok`, so nothing is asked here. When `check.sh` passes,
+run:
 
 ```bash
 bash "$S/scripts/lock.sh" <doc> --type <t> \
@@ -149,6 +154,10 @@ bash "$S/scripts/lock.sh" <doc> --type <t> \
 `--force` rotates an existing lock to the current sha + date, and replaces a lock marker this
 script did not write — another regime's (`design:locked:`), or its own shape without the `type=`
 it reads. Without it both refuse, so you can't clobber a frozen doc by accident.
+
+Then report and stop — `locked at <sha>, <n> sections, 0 gaps`. Do not ask permission to lock: the
+user's `ok` was the permission, and a second turn doubles the round for a lock `--force` can rotate
+anyway.
 
 ### 5. Hand off
 
@@ -162,7 +171,8 @@ code do what this locked doc asked?"). Consumer skills discover this doc by grep
   must obey, not re-litigate. Changing it requires the user re-run this skill with `--force` —
   never hand-edit the body or marker.
 - **Contract before body.** The contract rung gates the lock — `upstream` must be `none` or name
-  locked docs that exist; `referrers` are confirmed with the user.
+  locked docs that exist; `referrers` are confirmed with the user in the sheet's contract line,
+  never after the doc is drafted.
 - **Recommended answer on every line.** Give `➡️` so the user can say yes or no — never an
   open-ended question without a position to push back on.
 - **One sheet, one screen, at most two rounds.** The tier, not the dependency graph, decides what
