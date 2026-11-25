@@ -93,6 +93,9 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - **Length budget — 80 words, 10 lines, by default.** Less is better; shorter is
   fine. No tables, headers or option menus unless the answer is a diff, a tree, or a
   list of more than five things. One question per reply, on the last line.
+  **Count before sending: over 10 lines, cut it. No exception** — not for
+  completeness, not for a diagram, not for a code block. Cutting is the default; a
+  longer reply needs the user to ask for it.
 - **Small words, and `terms` marked.** Everyday English. No big words, no jargon
   for show. When a `term` must be used, wrap it in backticks so it stands out, and
   say it once — never repeat it to look thorough.
