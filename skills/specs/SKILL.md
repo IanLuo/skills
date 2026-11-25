@@ -124,19 +124,21 @@ Write the doc to the house format — every rung's canonical title as a `## ` he
 Then check it mechanically instead of asking the user to read it:
 
 ```bash
-bash ../specs/scripts/check.sh <doc> --type <spec|system-design|architecture>
+S="${SPECS_SKILL_DIR:-$HOME/.pi/agent/skills/specs}"   # this skill's folder, not the project's
+bash "$S/scripts/check.sh" <doc> --type <spec|system-design|architecture>
 ```
 
 It reads the ladder — the only definition of the required sections — and prints `MISSING` or
-`EMPTY` per gap. Non-zero means the doc is not lockable yet. `--list` prints the required
-sections.
+`EMPTY` per gap. Exit `0` means every section is present and non-empty, `1` names the gaps, and
+`2` is a usage or read error — including a ladder that parses to no rungs, which is a broken
+registry and never a complete doc. `--list` prints the required sections.
 
 ### 4. Lock
 
 When `check.sh` passes and the contract rung is settled, run:
 
 ```bash
-../specs/scripts/lock.sh <doc> --type <t> \
+bash "$S/scripts/lock.sh" <doc> --type <t> \
     --upstream <comma docs> --referrers <comma docs> [--force]
 ```
 
