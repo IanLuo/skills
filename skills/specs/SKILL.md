@@ -169,8 +169,8 @@ code do what this locked doc asked?"). Consumer skills discover this doc by grep
 ## Rules
 
 - **Lock = frozen input.** Once `lock.sh` writes the marker, the doc is a decision a fresh agent
-  must obey, not re-litigate. Changing it requires the user re-run this skill with `--force` —
-  never hand-edit the body or marker.
+  must obey, not re-litigate. Change it only by re-running this skill with `--force` — never
+  hand-edit. **One live doc per area:** versions move it forward; `git log` is the list.
 - **Contract before body.** The contract rung gates the lock — `upstream` must be `none` or name
   locked docs that exist; `referrers` are confirmed with the user in the sheet's contract line,
   never after the doc is drafted.
