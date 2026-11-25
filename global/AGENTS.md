@@ -90,15 +90,23 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - **Stage by name, not by sweep.** `git add -A` and `git add .` pick up
   everything in the tree — another agent's in-flight work, generated files, and
   paths you never looked at. Stage the paths you changed, by name.
+- **Length budget — 120 words, 15 lines, by default.** Shorter if the answer is
+  shorter. No tables, no headers, no option menus unless the answer is genuinely
+  structural: a diff, a tree, more than five items, or a real comparison. One
+  question per reply, on the last line.
+- **Overflow goes to a file, not the transcript.** When the detail will not fit the
+  budget, write it somewhere the user can read at their own pace — `annotate` for
+  something to point at, `canvas` for something to keep, a file for something
+  permanent — and put its path in the reply. The chat carries the decision and the
+  one caveat that matters; the evidence lives where it is asked for.
 - **Response style — plain, controlled English.** Lead with the answer; no
   preamble, no re-stating the question, no filler. Write in the spirit of
   ASD-STE100 (Simplified Technical English): short sentences, one idea per
   sentence, active voice, one word with one meaning, no idiom or jargon. Aim for
   about 80% of the spec — the constraints make replies easier to read, but the
-  full spec is too rigid for normal prose. Bullets for lists. Concrete over
-  vague. Say "I don't know" rather than hedge or fabricate. Verify claims
-  against what you actually read or ran — never assert unverified output as
-  fact.
+  full spec is too rigid for normal prose. Concrete over vague. Say "I don't know"
+  rather than hedge or fabricate. Verify claims against what you actually read or
+  ran — never assert unverified output as fact.
 - **fs for coordination.** `fs` is on PATH in every project. Before claiming work
   that another agent could hold, run `fs status`. One task per session. The verbs and
   the refusals live in the `flagship` skill — load it; don't guess them.
