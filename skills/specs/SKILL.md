@@ -90,6 +90,10 @@ Round 1 · 5 decisions · ~2 min     reply "ok", or name the numbers you change
   breaks".
 - **Every line carries `➡️`**, so answering is yes/no, and one screen holds the whole round. A
   sixth decision is the signal the spec is too big — split it.
+- **One line per decision — question and recommendation together, ≤25 words in total.** Five
+  decisions is then about 100 words, which is what makes the round cost a minute. Reasoning
+  belongs in the doc, never in the sheet: a line that needs a paragraph is the wrong question,
+  or two questions wearing one number.
 - After the answers: draft the `show` rungs, list them **one line each** for veto, and fill
   `infer` silently. The user is vetoing, not review-typing.
 - **The second round exists only for rungs an answer moved** — the ladder's re-check notes. It is
