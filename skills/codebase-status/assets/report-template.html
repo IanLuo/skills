@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<style>
+:root {
+  --ink: #1b1f24; --muted: #57606a; --line: #d0d7de; --bg: #ffffff;
+  --code: #f6f8fa; --accent: #0969da; --ok: #2b8a3e;
+}
+* { box-sizing: border-box; }
+body {
+  font: 15px/1.5 -apple-system, system-ui, "Segoe UI", Helvetica, Arial, sans-serif;
+  margin: 0 auto; max-width: 1100px; padding: 2rem 1rem; color: var(--ink); background: var(--bg);
+}
+header.report-head { display: flex; align-items: flex-start; gap: 1rem; justify-content: space-between; }
+h1 { margin: 0 0 .2rem; font-size: 1.7rem; }
+h2 { border-bottom: 1px solid var(--line); padding-bottom: .2rem; margin: 0 0 .6rem; font-size: 1.15rem; }
+section.block { margin-top: 2rem; }
+section.block > .sec-head { display: flex; align-items: center; gap: .6rem; justify-content: space-between; }
+table { border-collapse: collapse; width: 100%; margin: .5rem 0 1rem; font-size: 14px; }
+th, td { border: 1px solid var(--line); padding: .3rem .5rem; text-align: left; vertical-align: top; }
+th { background: var(--code); }
+code { background: var(--code); padding: 0 .25rem; border-radius: 3px; font-size: .92em; }
+figure.diagram { margin: 1rem 0 0; overflow-x: auto; }
+figure.diagram svg { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+figure.diagram .fig-head { display: flex; align-items: center; gap: .6rem; justify-content: flex-end; margin-bottom: .3rem; }
+button.copy {
+  font: 500 11px/1 inherit; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--muted); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 5px; padding: .35rem .5rem; cursor: pointer; white-space: nowrap;
+}
+button.copy:hover { color: var(--ink); border-color: var(--muted); }
+button.copy.done { color: var(--ok); border-color: var(--ok); }
+pre.payload { display: none; }
+@media print { button.copy { display: none; } }
+</style>
+</head>
+<body>
+{{body}}
+<script>
+(function () {
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (e) {
+      // Fallback for browsers that block the clipboard API outside a secure context.
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch (e2) { ok = false; }
+      ta.remove();
+      return ok;
+    }
+  }
+  document.addEventListener("click", async function (ev) {
+    const btn = ev.target.closest("button.copy");
+    if (!btn) return;
+    const payload = document.getElementById(btn.dataset.payload);
+    if (!payload) return;
+    const ok = await copyText(payload.textContent.trim());
+    const was = btn.textContent;
+    btn.textContent = ok ? "Copied" : "Copy failed";
+    btn.classList.toggle("done", ok);
+    setTimeout(function () {
+      btn.textContent = was;
+      btn.classList.remove("done");
+    }, 1400);
+  });
+})();
+</script>
+</body></html>

@@ -56,6 +56,7 @@ the diff to it.
 | **[annotate](skills/annotate/SKILL.md)** | Render context/AI response as a self-contained interactive HTML page the user can annotate; feedback is copy-pasted back and resolved to the exact `data-anchor` it points at. No server. |
 | **[librarian](skills/librarian/SKILL.md)** | Personal research library — fan out self-scoring subagents, then curate verified results into `~/Documents/librarian/library/`. Query-first, research on cache miss. |
 | **[jev](skills/jev/SKILL.md)** | Ask TypeSafe's System One model for a scored second opinion about a piece of state, through `cred`. Advisory only — it never gates. Carries the rubrics for the real gates and a protocol for finding out whether it helps: ask at each gate, log whether it changed the answer, review after ten. |
+| **[codebase-status](skills/codebase-status/SKILL.md)** | Status of a project as diagrams and tables — implementation, architecture (module graph), deployment (CI pipeline), test coverage, and spec consistency (locked docs, spec IDs linked to code and tests). Reads files and existing coverage reports; runs nothing. |
 | **[skill-man](skills/skill-man/SKILL.md)** | Meta-skill with explicit modes — create/revise, validate (spec), evaluate (ranked quality audit), deploy, sync, upstream update, study. Carries the spec, the evaluation rubric, best-practices, and the popular-skills catalog. |
 | **[skill-template](skills/skill-template/SKILL.md)** | Minimal valid skill skeleton — use as a starting point for new skills. |
 
