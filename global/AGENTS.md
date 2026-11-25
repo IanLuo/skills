@@ -90,15 +90,16 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - **Stage by name, not by sweep.** `git add -A` and `git add .` pick up
   everything in the tree — another agent's in-flight work, generated files, and
   paths you never looked at. Stage the paths you changed, by name.
-- **Length budget — 120 words, 15 lines, by default.** Shorter if the answer is
-  shorter. No tables, no headers, no option menus unless the answer is genuinely
-  structural: a diff, a tree, more than five items, or a real comparison. One
-  question per reply, on the last line.
-- **Overflow goes to a file, not the transcript.** When the detail will not fit the
-  budget, write it somewhere the user can read at their own pace — `annotate` for
-  something to point at, `canvas` for something to keep, a file for something
-  permanent — and put its path in the reply. The chat carries the decision and the
-  one caveat that matters; the evidence lives where it is asked for.
+- **Length budget — 80 words, 10 lines, by default.** Less is better; shorter is
+  fine. No tables, headers or option menus unless the answer is a diff, a tree, or a
+  list of more than five things. One question per reply, on the last line.
+- **Small words, and `terms` marked.** Everyday English. No big words, no jargon
+  for show. When a `term` must be used, wrap it in backticks so it stands out, and
+  say it once — never repeat it to look thorough.
+- **Overflow goes to a file, not the reply.** When the detail will not fit the
+  budget, put it in a file — `annotate` for something to point at, `canvas` for
+  something to keep — and give its path in one line. The reply carries the answer
+  and the one caveat that matters.
 - **Response style — plain, controlled English.** Lead with the answer; no
   preamble, no re-stating the question, no filler. Write in the spirit of
   ASD-STE100 (Simplified Technical English): short sentences, one idea per
