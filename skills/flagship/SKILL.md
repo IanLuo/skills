@@ -107,7 +107,9 @@ fs done   --project demo --session "$FS_SESSION" --task t-rev…
   **one report carries one `--slot`**: the flag is not repeatable, so three questions take three
   `report` commands. Each is filled by a verdict, `--slot tests --state pass`, or for `spec`
   alone by `--none "<why>"` when no locked document governs the change. `--none` *is* the
-  answer, so it replaces `--state` rather than adding to it. `done` is refused until all three
+  answer, so it replaces `--state` rather than adding to it. The task decides which of the
+  two is right: a task that named a document refuses `--none`, and a task that recorded no
+  document refuses a verdict. `done` is refused until all three
   are answered, because three questions were the point of the round.
 
 - `--command` must be the declared check **verbatim**. The gate takes the newest `role=review` run by this session of that exact string, so a near-miss records a run the gate does not count, and completion is refused with "no recorded reviewer run of: …".
