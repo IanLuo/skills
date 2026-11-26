@@ -91,11 +91,11 @@ Contract: upstream <none|locked docs> · referrers <comma paths>
   breaks".
 - **Every line carries `➡️`**, so answering is yes/no, and one screen holds the whole round. A
   sixth decision is the signal the spec is too big — split it.
-- **One line per decision — question and recommendation together, ≤25 words in total.** Five
-  decisions is then one screen and about a minute: measured at 173 words, against 382 when the
-  reasoning was allowed onto the lines. Recount before sending; a line over 25 words is cut, not
-  explained. Reasoning belongs in the doc: a line that needs a paragraph is the wrong question, or
-  two questions wearing one number.
+- **One line per decision — question and recommendation together, ≤25 words, and a sentence.** Ids
+  (`ac-58`) and noun piles go in the doc: a stranger must pass or fail the line without asking.
+  Five decisions is one screen and about a minute — measured at 173 words, against 382 when
+  reasoning sat on the lines. Recount before sending; a line over 25 words is cut, not explained.
+  Reasoning belongs in the doc; a line needing a paragraph is two questions wearing one number.
 - **The contract rides in the same sheet** as its last line — `upstream` and `referrers` are
   knowable before drafting, so they must not arrive as a second question once the doc is
   written. `ok` accepts them; naming them corrects them.
