@@ -93,3 +93,26 @@ checklist (each rung's canonical title becomes a required non-empty section head
 `N/A:` beats absence), stable machine-greppable anchors, explicit states, freshness stamp. See
 the canonical standard:
 [`../skill-man/references/doc-format.md`](../skill-man/references/doc-format.md).
+
+## Against the standard
+
+IEEE 29148 §9.6 is the floor, not the whole ladder. Map a rung back to it when a reviewer or an
+auditor asks where a section comes from:
+
+| rung | 29148 §9.6 |
+|---|---|
+| R1 problem & who breaks | 1.1 purpose, 1.2 scope |
+| R2 non-negotiable outcome | 1.3 product overview |
+| R3 scope in/out + flow | 1.2 scope, 3.1 external interfaces, 3.2 functions |
+| R4 acceptance criteria | 3.2 functions, §9.5 *verifiable* |
+| R5 KPIs & failure signal | **none** — the standard stops at release |
+| R6 NFRs | 3.3 usability, 3.4 performance, 3.7 system attributes |
+| R7 assumptions & dependencies | 5.1 assumptions and dependencies |
+| R8 data requirements | 3.5 logical database |
+| R9 rollback & recovery | 3.7 reliability — partial |
+| R10 security & compliance | 3.6 design constraints, 3.7 attributes |
+| R11 verification plan | 4 verification, 5.3 traceability |
+
+Two rungs have no home in the standard, and both are deliberate: R5 measures the product *after*
+release, and the link contract is §2 references. That is why R5 gets called optional — it is not;
+the standard simply never asks.
