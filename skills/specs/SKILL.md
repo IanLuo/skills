@@ -110,10 +110,10 @@ Contract: upstream <none|locked docs> · referrers <comma paths>
   codebase already does, existing data, current behaviour), dispatch a sub-agent (`delegate` /
   Explore) — never ask the user to recite their repo. An unresolved fact blocks only the rungs
   downstream of it; ask the rest now.
-- **Annotate only when a decision needs a picture** — a diff, a flow, a tree. Then build the page
-  with `../annotate/scripts/build-artifact.py` and resolve the pasted feedback per element, so a
-  correction re-elicits the rung it names. A five-line decision sheet does not need a browser
-  round-trip.
+- **A picture only when relation is the decision:** branching (failure vs success), order (before
+  what), containment or count (inside what, how many per whom). Fits one sentence with no "then",
+  "before", "inside", "each"? Skip it — R3/R8/R9 often need one, R1/R2/R5/R10 rarely. A page only
+  when the reader must point at a part (`../annotate/scripts/build-artifact.py`); five lines need none.
 - **Advise once, when it earns it** — the user asks, or a line carries a real tradeoff. Load
   `advisor`, give one view on the round above the decisions. It informs; it never settles a line.
   Only the user's answer settles one.
