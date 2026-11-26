@@ -49,11 +49,22 @@ If `fs` is not on `PATH`, stop and report it. Do not build a copy, and do not pu
 ## The user's loop
 
 ```bash
-fs add    --project demo --goal "add lease-expiry tests" --check "go test ./internal/coord" --path .
+fs add    --project demo --goal "add lease-expiry tests" --check "go test ./internal/coord" --path . \
+          --spec ~/Documents/apps/fs/.agents/specs/fs-rebuild.md --ac "a lapsed lease reads unknown"
 fs status --project demo
 ```
 
-`add` records intent: goal, project scope, the checks a reviewer must run, and optionally the worktree path. A review task is created with `--review-of <task-id>` and inherits the reviewed task's checks — it must not declare its own. `--path` is resolved when the task is written, so `--path .` records the directory you ran it from, not a dot that means whatever directory the reader stands in. A row written by an older build can still hold `.`: records are append-only, so an upgrade does not repair it — re-add the task.
+`add` records intent: goal, project scope, the checks a reviewer must run, the locked document it
+implements with the criteria it covers (`--spec FILE --ac CRITERION`, `--ac` repeatable), and
+optionally the worktree path. A change no locked document governs says so instead, with
+`--none "<why>"`; naming neither a document nor a reason is refused, because a reviewer with no
+contract can only check what the developer chose to check.
+
+A review task is created with `--review-of <task-id>` and inherits the reviewed task's checks,
+document and criteria — it must not declare its own. `--path` is resolved when the task is
+written, so `--path .` records the directory you ran it from, not a dot that means whatever
+directory the reader stands in. A row written by an older build can still hold `.`: records are
+append-only, so an upgrade does not repair it — re-add the task.
 
 ## The agent's loop
 
@@ -61,23 +72,43 @@ fs status --project demo
 fs claim  --project demo --session "$FS_SESSION"          # oldest eligible task
 fs claim  --project demo --session "$FS_SESSION" --task t-…  # a specific one
 fs report --project demo --session "$FS_SESSION" --task t-… --state progress --note "half way"
-fs report --project demo --session "$FS_SESSION" --task t-… --state dev-done --note "tests added"
 fs add    --project demo --goal "review t-…" --review-of t-…  # the review task, before you stop
+fs report --project demo --session "$FS_SESSION" --task t-… --state dev-done \
+          --digest "$(git rev-parse HEAD)" --note "tests added"
 ```
+
+A review task names none of `--spec`, `--ac`, `--none`: it inherits the standard of the task it
+reviews, and passing one is refused. Only one review of a development task is open at a time,
+until it has a verdict.
 
 `add` is not session-gated, so the development session creates its own review task — creating a
 task grants no review authority, so independence is untouched. Do it before the session ends: a
-dev-done with no review task is work nobody can complete, and the dispatcher has nothing to hand
-to a reviewer.
+dev-done is **refused** until the review task exists, so the order is the review first, then the
+handover.
 
 For a review, in a session that is not the developer's:
 
 ```bash
 fs claim  --project demo --session "$FS_SESSION" --task t-rev…   # the review task, not the dev task
 fs report --project demo --session "$FS_SESSION" --task t-rev… --state pass --role review \
-          --command "go test ./internal/coord" --exit 0
+          --command "go test ./internal/coord" --exit 0 --digest D      # the declared check
+fs report --project demo --session "$FS_SESSION" --task t-rev… --state pass --slot tests \
+          --command "go test ./internal/coord" --exit 0 --digest D
+fs report --project demo --session "$FS_SESSION" --task t-rev… --state pass --slot regression \
+          --command "go test -race ./..." --exit 0 --digest D
+fs report --project demo --session "$FS_SESSION" --task t-rev… --state pass --slot spec \
+          --command "criterion AC1 demonstrated" --exit 0 --digest D
+# or, when no locked document governs the change, the spec slot alone:
+# fs report … --task t-rev… --role review --slot spec --none "why" --digest D
 fs done   --project demo --session "$FS_SESSION" --task t-rev…
 ```
+
+- The three slot answers are `spec`, `tests`, `regression`, at the developer's `--digest`, and
+  **one report carries one `--slot`**: the flag is not repeatable, so three questions take three
+  `report` commands. Each is filled by a verdict, `--slot tests --state pass`, or for `spec`
+  alone by `--none "<why>"` when no locked document governs the change. `--none` *is* the
+  answer, so it replaces `--state` rather than adding to it. `done` is refused until all three
+  are answered, because three questions were the point of the round.
 
 - `--command` must be the declared check **verbatim**. The gate takes the newest `role=review` run by this session of that exact string, so a near-miss records a run the gate does not count, and completion is refused with "no recorded reviewer run of: …".
 - `report` is also the **keepalive**: there is no renew verb. A lease lapses 120 s after the session's newest write, and a lapsed lease reads as `unknown`, never as live or done. The old session's writes are then refused and the task frees itself for a new session at the next round — the task stays incomplete either way.
@@ -228,12 +259,15 @@ the diff and the check results are the input, not the notes the developer wrote 
 ## Verbs
 
 ```text
-fs add    --project P --goal G --check C [--check C]... [--path DIR] [--review-of TID]
+fs add    --project P --goal G --check C [--check C]... [--path DIR]
+          (--spec DOC [--ac AC]... | --none WHY) [--review-of TID]
 fs claim  --project P --session S [--task TID]
 fs report --project P --session S --task TID --state S [--role dev|review|runtime]
           [--command C --exit N] [--digest D] [--note TEXT]
+          [--slot spec|tests|regression] [--none WHY]
 fs done   --project P --session S --task TID [--note TEXT]
-fs dispatch --project P --task TID [--kind pi|claude|codex] [--dir DIR]
+fs dispatch --project P --task TID [--kind pi|claude|codex] [--dir DIR] [--worktree]
+            [--wait-seconds N] [--caller-pane PANE]
 fs reap   [--project P]
 fs status [--project P] [--session S] [--format json|table]
 ```
