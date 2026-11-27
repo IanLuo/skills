@@ -94,8 +94,8 @@ paragraphs *inside* the fold, never the `<details>`: the builder refuses a conta
   header; the question is the user's vocabulary. "What breaks today?" — never "R1 Problem & who
   breaks".
 - **Every line carries `➡️`**, so answering is yes/no. A sixth decision is the signal the spec is
-  too big — split it. A decision asked in chat instead of on the page is the drift the page exists
-  to prevent: every question is a rung, or it waits.
+  too big — split it. Every question is a rung, or it waits: a decision asked in chat instead of on
+  the page cannot be recorded, so the reply never ends with a question.
 - **Ids (`ac-58`) and noun piles go in the doc or the fold, never in the short line.** A stranger
   must pass or fail the line without opening anything. Measured: five honest lines are ~173 words;
   with the reasoning left on them, 382 — that gap is what the fold removes.
@@ -111,9 +111,9 @@ paragraphs *inside* the fold, never the `<details>`: the builder refuses a conta
 - **Facts are your job, never the user's.** Before a rung that needs the environment — existing
   code, data, behaviour — dispatch a sub-agent (`delegate` / Explore); never ask the user to recite
   their repo. An unresolved fact blocks only the rungs downstream of it; ask the rest now.
-- **A picture only when relation is the decision:** branching (failure vs success), order (before
-  what), containment or count (inside what, how many per whom). It goes in the fold — never beside
-  the line — and a fold kept empty on a branching rung is a defect, not a style choice.
+- **R3, R8 and R9 carry a sketch in their fold** — scope tree and primary flow, record shape,
+  failure path. The ladder says so per rung (*Fold carries:*), so it is an obligation, not a
+  judgement: a fold with prose where the ladder asks for a sketch is incomplete, and the lock is early.
 - **Advise once, when it earns it** — the user asks, or a line carries a real tradeoff. Load
   `advisor`, give one view on the round above the decisions. It informs; it never settles a line.
   Only the user's answer settles one.

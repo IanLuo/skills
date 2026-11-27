@@ -32,7 +32,7 @@ words to ask in — ask the question, not the title.
 3. **Scope in / out + primary flow** — `ask` — What are we deliberately *not* doing, and what
    keeps it out? At least three non-goals. Then the one path a user takes, step by step, that a
    fresh agent could follow without asking. Two primary flows means two products — make the user
-   pick.
+   pick. *Fold carries:* the scope as a tree, and the primary flow as a numbered path.
 4. **Acceptance criteria** — `show` — 3–8 testable bullets per outcome, checkable by someone who
    did not write it. Gherkin where behaviour is stateful. Name the smallest input that should
    succeed and the smallest that must be rejected.
@@ -47,9 +47,11 @@ words to ask in — ask the question, not the title.
 7. **Assumptions & dependencies** — `show` — What we take for granted, each with the fact that
    would invalidate it. A dependency without an invalidation trigger is a guess.
 8. **Data requirements** — `show` — Required inputs, expected outputs, and what must survive a
-   crash or redeploy. The empty record: accepted, defaulted, or rejected?
+   crash or redeploy. The empty record: accepted, defaulted, or rejected? *Fold carries:* the record
+   shape — fields, key, and what is absent.
 9. **Rollback & recovery** — `ask` — What happens when a step fails destructively, and what does
-   "reverted" mean for data and state? Fail-closed vs fail-open is a decision, not a default.
+   "reverted" mean for data and state? Fail-closed vs fail-open is a decision, not a default. *Fold
+   carries:* the failure path as states — what retries, what parks, what is gone.
 10. **Security & compliance** — `show` — Secrets redaction, destructive-action confirmation,
     provenance, and the legal obligations that actually apply. If none apply, write
     `N/A: <why>` — never invent a compliance section.
