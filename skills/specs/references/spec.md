@@ -11,7 +11,7 @@ Every rung carries a tier. The tier decides the cost, not the dependency graph.
 
 | tier | meaning | what the user does |
 |---|---|---|
-| `ask` | only the user can answer it | one line in the decision sheet, with `➡️` |
+| `ask` | only the user can answer it | one short line on the decision page, with `➡️`, reason folded under it |
 | `show` | the agent drafts it from settled answers | vetoes a line; never asked as a question |
 | `infer` | the agent fills it; recorded, not discussed | nothing |
 

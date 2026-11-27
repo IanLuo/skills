@@ -1,6 +1,6 @@
 ---
 name: specs
-description: Interactively elicit decisions as a short decision sheet — every line carries a recommended answer and every rung is tiered ask/show/infer, so the user answers at most six in one round while the rest is drafted and machine-checked. Locks them into a durable spec, system-design, or architecture doc — the complete requirements contract (IEEE 29148 §9.6 shape). After a session → regrill re-asks only the decisions the evidence strained. Many tasks → batch mode settles shared rungs once. The lock stamps an upstream/referrers contract. Use for "write a spec", "spec this task before building", "lock the requirements", "what are the NFRs / assumptions / data requirements", "update the architecture doc", "what's our system design", "re-open the spec", "regrill the spec", "what did the session disprove". Do NOT use for repo indexing (init-context), one-shot research, visual design (design-task), or doc-vs-code review (review-task).
+description: Interactively elicit decisions as an annotatable decision page — every rung carries a recommended answer in one short line, with the reasoning folded, and every rung is tiered ask/show/infer, so the user answers at most six in one round while the rest is drafted and machine-checked. Locks them into a durable spec, system-design, or architecture doc — the complete requirements contract (IEEE 29148 §9.6 shape). After a session → regrill re-asks only the decisions the evidence strained. Many tasks → batch mode settles shared rungs once. The lock stamps an upstream/referrers contract. Use for "write a spec", "spec this task before building", "lock the requirements", "what are the NFRs / assumptions / data requirements", "update the architecture doc", "what's our system design", "re-open the spec", "regrill the spec", "what did the session disprove". Do NOT use for repo indexing (init-context), one-shot research, visual design (design-task), or doc-vs-code review (review-task).
 metadata:
   audience: personal
   domain: specification
@@ -59,7 +59,7 @@ longer exists (a rename): load the successor and read *its* ladder, because rung
 and lock marker all move with it.
 
 **Many tasks (a batch) → batch mode.** Settle the rungs the tasks share — scope, NFRs, data
-assumptions — **once**, as one decision sheet, then elicit each task's private rungs. If an
+assumptions — **once**, as one decision page, then elicit each task's private rungs. If an
 upstream doc already freezes the shared answers, cite it, never re-ask. If the batch shares
 scope/NFRs and no upstream exists, that is the signal to lock the upstream (architecture /
 system-design) before the task specs.
@@ -73,47 +73,47 @@ Read the ladder for the type. Every rung carries a **tier** — `ask`, `show` or
 tier decides whether the user sees it. The dependency notes in the ladder decide *consistency*,
 never the order of questions.
 
-**One round, at most two.** Put every `ask` rung in a single decision sheet and send it once:
+**One round, at most two, and the round is a page.** Build it with `annotate`
+(`$ANNOTATE_SKILL_DIR/scripts/build-artifact.py`) — each `ask` rung one rung on that page. The
+terminal then carries one line, `page at <path> · 5 open`, and never the decisions themselves:
+restating them is the drift this shape exists to remove. Two levels per rung:
 
-```text
-Round 1 · 5 decisions + contract · ~2 min   reply "ok", or name what you change
-1. What breaks today, and for whom?               ➡️ <recommendation, 25 words>
-2. What must be true, or the release failed?      ➡️ <recommendation, 25 words>
-3. What are we deliberately not doing?            ➡️ <recommendation, 25 words>
-4. What must never be slow, unsafe, or lost?      ➡️ <recommendation, 25 words>
-5. If a step fails destructively, what survives?  ➡️ <recommendation, 25 words>
-Contract: upstream <none|locked docs> · referrers <comma paths>
-```
+- **visible — the short line:** the ladder's plain question, then `➡️ <recommendation>`; ≤25 words,
+  one sentence, nothing else. This is all the reader sees until they ask for more.
+- **folded — the why:** evidence, the options rejected and what killed them, facts a sub-agent
+  gathered, and the diagram when the shape test below passes. Closed by default; it exists so
+  nothing important is lost, never so it gets read every time.
 
-- **`ok` accepts every line.** Silence on a line accepts it. Only disagreement costs words.
+Markup: `annotate`'s own rung recipe — anchored heading, `.answers` group, `data-rung`
+(`../annotate/SKILL.md` §3) — with the reason in `<details><summary>why</summary>`. Anchor the
+paragraphs *inside* the fold, never the `<details>`: the builder refuses a container anchor.
+
+- **`ok` accepts every line; one `Accept` click does the same.** Silence on a line accepts it.
+  Only disagreement costs words.
 - **Ask the ladder's plain question, not the rung's canonical title.** The title is the doc's
   header; the question is the user's vocabulary. "What breaks today?" — never "R1 Problem & who
   breaks".
-- **Every line carries `➡️`**, so answering is yes/no, and one screen holds the whole round. A
-  sixth decision is the signal the spec is too big — split it.
-- **One line per decision — question and recommendation together, ≤25 words, and a sentence.** Ids
-  (`ac-58`) and noun piles go in the doc: a stranger must pass or fail the line without asking.
-  Five decisions is one screen and about a minute — measured at 173 words, against 382 when
-  reasoning sat on the lines. Recount before sending; a line over 25 words is cut, not explained.
-  Reasoning belongs in the doc; a line needing a paragraph is two questions wearing one number.
-- **The contract rides in the same sheet** as its last line — `upstream` and `referrers` are
-  knowable before drafting, so they must not arrive as a second question once the doc is
-  written. `ok` accepts them; naming them corrects them.
-- After the answers: draft the `show` rungs, list them **one line each** for veto, and fill
-  `infer` silently. The user is vetoing, not review-typing.
+- **Every line carries `➡️`**, so answering is yes/no. A sixth decision is the signal the spec is
+  too big — split it.
+- **Ids (`ac-58`) and noun piles go in the doc or the fold, never in the short line.** A stranger
+  must pass or fail the line without opening anything. Measured: five honest lines are ~173 words;
+  with the reasoning left on them, 382 — that gap is what the fold removes.
+- **The contract rides in the same round** as the last rung — `upstream` and `referrers` are
+  knowable before drafting, so they must not arrive as a second question once the doc is written.
+  The page ends with it as one more rung; `Accept` settles it.
+- After the answers: draft the `show` rungs and put each on the page as its own rung — short line
+  plus fold — so the veto is one click each. Fill `infer` silently.
 - **The second round exists only for rungs an answer moved** — the ladder's re-check notes. It is
   usually empty. Re-asking a settled rung is the failure this shape exists to prevent.
 - **Never paste the drafted doc for proofread.** It is written for the next agent; `check.sh` in
-  step 3 verifies it. Show a line, not a section. When the user does want to read it, show one
-  section at a time, not the file.
-- **Facts are your job, never the user's.** Before a decision that needs the environment (what the
-  codebase already does, existing data, current behaviour), dispatch a sub-agent (`delegate` /
-  Explore) — never ask the user to recite their repo. An unresolved fact blocks only the rungs
-  downstream of it; ask the rest now.
+  step 3 verifies it. When the user does want to read it, show one section, not the file.
+- **Facts are your job, never the user's.** Before a rung that needs the environment — existing
+  code, data, behaviour — dispatch a sub-agent (`delegate` / Explore); never ask the user to recite
+  their repo. An unresolved fact blocks only the rungs downstream of it; ask the rest now.
 - **A picture only when relation is the decision:** branching (failure vs success), order (before
-  what), containment or count (inside what, how many per whom). Fits one sentence with no "then",
-  "before", "inside", "each"? Skip it — R3/R8/R9 often need one, R1/R2/R5/R10 rarely. A page only
-  when the reader must point at a part (`../annotate/scripts/build-artifact.py`); five lines need none.
+  what), containment or count (inside what, how many per whom). If the short line fits one sentence
+  with no "then", "before", "inside", "each", there is nothing to draw. The diagram, when there
+  is one, goes in the fold — never beside the line.
 - **Advise once, when it earns it** — the user asks, or a line carries a real tradeoff. Load
   `advisor`, give one view on the round above the decisions. It informs; it never settles a line.
   Only the user's answer settles one.
@@ -137,14 +137,13 @@ S="${SPECS_SKILL_DIR:-$HOME/.pi/agent/skills/specs}"   # this skill's folder, no
 bash "$S/scripts/check.sh" <doc> --type <spec|system-design|architecture>
 ```
 
-It reads the ladder — the only definition of the required sections — and prints `MISSING` or
-`EMPTY` per gap. Exit `0` means every section is present and non-empty, `1` names the gaps, and
-`2` is a usage or read error — including a ladder that parses to no rungs, which is a broken
-registry and never a complete doc. `--list` prints the required sections.
+It reads the ladder — the only definition of required sections — and prints `MISSING` or `EMPTY`
+per gap: exit `0` complete, `1` names the gaps, `2` usage or read error (including a ladder parsing
+to no rungs — a broken registry, never a complete doc). `--list` prints the sections.
 
 ### 4. Lock
 
-The contract was settled by the sheet's `ok`, so nothing is asked here. When `check.sh` passes,
+The contract was settled by the round's `Accept`, so nothing is asked here. When `check.sh` passes,
 run:
 
 ```bash
@@ -153,12 +152,13 @@ bash "$S/scripts/lock.sh" <doc> --type <t> \
 ```
 
 `--force` rotates an existing lock to the current sha + date, and replaces a lock marker this
-script did not write — another regime's (`design:locked:`), or its own shape without the `type=`
-it reads. Without it both refuse, so you can't clobber a frozen doc by accident.
+script did not write — another regime's (`design:locked:`), or its own shape without the `type=` it
+reads. Without it both refuse, so a frozen doc cannot be clobbered by accident.
 
-Then report and stop — `locked at <sha>, <n> sections, 0 gaps`. Do not ask permission to lock: the
-user's `ok` was the permission, and a second turn doubles the round for a lock `--force` can rotate
-anyway.
+Then **re-run `check.sh` on the locked file** before reporting: the marker is written above the
+body, and headers that survived drafting can still die at the lock — a `1 · ` prefix once cost a
+doc eleven sections. Report and stop: `locked at <sha>, <n> sections, 0 gaps`. Do not ask
+permission to lock — the user's `Accept` was the permission, and a second turn doubles the round.
 
 ### 5. Hand off
 
@@ -172,16 +172,16 @@ code do what this locked doc asked?"). Consumer skills discover this doc by grep
   must obey, not re-litigate. Change it only by re-running this skill with `--force` — never
   hand-edit. **One live doc per area:** versions move it forward; `git log` is the list.
 - **Contract before body.** The contract rung gates the lock — `upstream` must be `none` or name
-  locked docs that exist; `referrers` are confirmed with the user in the sheet's contract line,
+  locked docs that exist; `referrers` are confirmed with the user in the round's contract rung,
   never after the doc is drafted.
 - **Recommended answer on every line.** Give `➡️` so the user can say yes or no — never an
   open-ended question without a position to push back on.
-- **One sheet, one screen, at most two rounds.** The tier, not the dependency graph, decides what
-  is asked. Rungs that need no user input are drafted, never interviewed.
+- **One page, at most two rounds.** The tier, not the dependency graph, decides what is asked.
+  Rungs that need no user input are drafted, never interviewed.
 - **The user signs decisions; the script signs the document.** `check.sh` is the completeness
   gate. Never ask a human to proofread the doc for coverage.
 - **Plain words in the question, canonical titles in the doc.** Controlled English, one idea per
-  line, diagrams as inline SVG when structure helps.
+  line; the diagram, when the decision is relational, folds under it.
 - **Facts are your job.** Dispatch `delegate`/Explore for anything lookup-able; never ask the user
   to recite their own codebase.
 - **Tier order, ladder completeness.** The tiers decide *who* answers; the ladder decides *that*
