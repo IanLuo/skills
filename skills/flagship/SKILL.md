@@ -10,7 +10,7 @@ metadata:
 
 - `fs` coordinates **isolated agent tasks**. It records who is on what, keeps one task per agent session, and refuses to mark work complete without an independent review.
 - It is a **client of shared memstore**. Every record lives in `scope = "fs:<project>"` inside memstore. fs owns no database, no cache, no event ledger and no cap.
-- Five verbs: `add`, `claim`, `report`, `done`, `status`.
+- Nine verbs: `add`, `claim`, `report`, `done`, `dispatch`, `reap`, `path`, `plan`, `status`.
 - Contracts, both locked: `~/Documents/apps/fs/.agents/specs/fs-rebuild.md` (requirements) and `~/Documents/apps/fs/.agents/specs/fs-rebuild-design.md` (structure, record kinds, the claim protocol). Read the requirements before changing behaviour; read the design before touching keys or the claim path.
 
 ## The binary
@@ -68,7 +68,13 @@ append-only, so an upgrade does not repair it — re-add the task.
 
 ## The agent's loop
 
+**Ask first, every turn.** `fs plan --project demo --session "$FS_SESSION"` answers from the rows:
+one command to run, or why there is nothing to run. Run that command, then ask again — never
+two steps from one answer, because the rows moved in between. The rest of this page says what
+each verb means when the plan names it; it is not a second order to follow.
+
 ```bash
+fs plan   --project demo --session "$FS_SESSION"          # what next, and why
 fs claim  --project demo --session "$FS_SESSION"          # oldest eligible task
 fs claim  --project demo --session "$FS_SESSION" --task t-…  # a specific one
 fs report --project demo --session "$FS_SESSION" --task t-… --state progress --note "half way"
@@ -271,10 +277,41 @@ fs done   --project P --session S --task TID [--note TEXT]
 fs dispatch --project P --task TID [--kind pi|claude|codex] [--dir DIR] [--worktree]
             [--wait-seconds N] [--caller-pane PANE]
 fs reap   [--project P]
+fs plan   [--project P] [--session S] [--format json|table]
 fs status [--project P] [--session S] [--format json|table]
 ```
 
 States: `progress`, `dev-done`, `pass`, `fail`, `blocked`. Roles: `dev` (default), `review`, `runtime`.
+
+## Reading `plan`
+
+```bash
+fs plan --project demo --format table          # a human: one line per open task
+fs plan --project demo --session s-1           # an agent: its own task only
+```
+
+Each step is a `state`, a `reason`, and at most one `command`. A step with a command is the
+next thing to run; a step without one says why to leave the task alone. The states:
+
+| state | meaning |
+|---|---|
+| `unowned` | nothing holds it, no agent is alive: dispatch one |
+| `working` | a pane fs started is alive — its turn, not yours |
+| `held` | a live claim and no pane of fs's making: whoever holds it works it |
+| `awaiting-review` | reported done and no review task exists: add it with `--review-of` |
+| `review-ready` | the tree is recorded: dispatch the review with `--worktree` |
+| `review-open` | the review exists and has not answered |
+| `ready-to-close` | the three answers are recorded: run the `done` it prints |
+| `gate-refused` | `done` declined and said what is missing — fix that, then ask again |
+| `needs-fix` | a negative verdict after the newest dev-done: the developer owes a fix |
+| `blocked-on-tree` | a review whose development task has not reported a digest |
+| `needs-path` | no recorded directory: `fs path --project P --path DIR`, then ask again |
+| `launcher-blind` | fs cannot see the panes, so it will not start a second agent |
+| `unnamed` | no rule covers these rows; the reason names the facts |
+
+`plan` writes nothing and starts nothing, and it never predicts a close: `ready-to-close` means
+"ask the gate", and the gate is `fs done`. Two habits make it work — ask it at the top of every
+turn, and never run two of its commands without asking again.
 
 ## Reading `status`
 
