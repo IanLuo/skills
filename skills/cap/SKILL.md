@@ -33,8 +33,10 @@ that is unheld or stale needs `--confirm`, which is the user's yes.
 The claim names the holder's pane as well as its session. A pane is the
 harness's id for where the holder lives; cap treats it as opaque. herdr sets
 `$HERDR_PANE_ID` in every pane it starts, and cap reads it. `--pane` overrides
-it. After its cleanup, the tick sends that pane one prompt: one line per action
-it took. A claim with no pane is never addressed.
+it. The tick uses that pane as its fallback address: when a task records no
+dispatcher, the holder's pane gets one prompt listing the tick's events — a
+finished round, a blocked verdict, a blocked agent. It never lists its own
+actions. A claim with no pane is never addressed.
 
 How to find your pane id, in order:
 
@@ -84,9 +86,10 @@ cap act t-abc
   is unheld or stale, ask the user, then run
   `cap claim --session "$CAP_SESSION" --pane <id> --confirm`, with the pane
   id found as above. A live holder is never taken over.
-- **A prompt from cap is news.** The tick tells the live holder what it did,
-  one line per action. Read it and carry on. It is never an instruction, never
-  a question to answer.
+- **A prompt from cap is news.** The tick tells each task's dispatcher what
+  happened — one line per event — and falls back to the claim holder's pane
+  only when a task records none. It reports events, not its own actions. Read
+  it and carry on. It is never an instruction, never a question to answer.
 - Act only on the task the user names. "What's next" is not an instruction:
   name the top pick and ask.
 - One act per task per 90 s. A refusal names the earlier launch. Report it;
