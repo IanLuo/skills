@@ -15,9 +15,9 @@ metadata:
 
 ## The binary
 
-`fs` resolves from `PATH`. Call it by name; never look for a copy inside this skill folder —
-the only thing in `scripts/` is `dispatch-review.sh`, which drives `fs` and `herdr` and is not
-a copy of the tool.
+`fs` resolves from `PATH`. Call it by name; this skill folder carries no copy of the tool, and
+no script of its own — a wrapper here would only be a second opinion about what fs already
+derives from rows.
 
 ```bash
 command -v fs     # the install this skill drives
@@ -42,8 +42,8 @@ readlink -f "$(command -v fs)"            # the store path in use
 readlink ~/Documents/apps/fs/result       # the build of the current tree
 ```
 
-If `fs` is not on `PATH`, stop and report it. Do not build a copy, and do not put one in
-`scripts/`. There is no `fs version` — to tell two builds apart, compare
+If `fs` is not on `PATH`, stop and report it. Do not build a copy. There is no `fs version` —
+to tell two builds apart, compare
 `git -C ~/Documents/apps/fs rev-parse --short HEAD` with the commit you installed from.
 
 ## The user's loop
@@ -167,28 +167,18 @@ fs reap     --project demo                 # close the agents fs started whose r
   agent is left alone however long its checks run, and a pane fs has no launch row for is never
   touched.
 
-The coordinator script is a loop over that answer, and nothing else:
+Nothing dispatches on its own. The party above the round — a user, a coordinator, or the
+`cap` watcher — asks `fs plan` and runs the command it prints, then asks again. That is the
+whole loop, and it lives in the rows: two copies of it is how they stop agreeing.
 
-```bash
-scripts/dispatch-review.sh --project demo --dry-run   # the commands that would run
-scripts/dispatch-review.sh --project demo             # one round, now
-scripts/dispatch-review.sh --project demo --watch 60  # a round every minute
-```
-
-- **It decides nothing.** It asks `fs plan` for the steps whose state is `review-ready`,
-  runs the command each step printed, waits until each review leaves `working`, then runs
-  `fs reap`. The checkout, the session id, the prompt and the launch row are fs's.
-- **It refuses a command that is not an `fs dispatch`**, so the plan's text is the only thing
-  that can run — no second opinion about which review needs a reviewer.
+- **Re-dispatch is `fs dispatch` again**, once the plan says `review-ready`: a gone pane is the
+  recovery the no-retry rule leaves open, and the replacement names the attempt it ends.
 - **A round ends on the verdict, not on the spawn.** `done` closes the review; `needs-fix` is
   the `fail`/`blocked` that sends the work back to the developer; `gate-refused` is the gate
   declining and naming what is missing. A reviewer that never claims, or lets its lease lapse,
-  is reported as no verdict and the task stays open for the next round.
-- **Nothing is killed for taking long.** A working agent is never closed, so `--wait` is a
-  bound on how long the coordinator waits, not a deadline for the reviewer.
-- `--commit` and `--cwd` are gone: `fs dispatch --worktree` makes the checkout at the commit
-  the developer reported, because the party under review must not pick what it is measured
-  against.
+  leaves the task open for the next round.
+- **`fs reap` clears the panes and checkouts of rounds that ended** — only what fs made, only
+  while clean, and never a pane a live process could be writing in.
 
 `fs status --format table` now carries a `PROCESS` column — `working`, `idle`, `gone`, or `-`
 when fs has no launch record — so a silent agent and a dead one are no longer the same row.
