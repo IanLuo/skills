@@ -111,6 +111,13 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   full spec is too rigid for normal prose. Concrete over vague. Say "I don't know"
   rather than hedge or fabricate. Verify claims against what you actually read or
   ran — never assert unverified output as fact.
+- **cap keeps the working history.** Before answering about a project's past — a
+  decision, a try, a measurement — run `cap recall --project <repo> "<words>"`.
+  At a round boundary (a commit, a locked doc, a decision the user made) write
+  1–8 rows: `cap remember --project <repo> --kind <kind> "text … aliases: a, b"`.
+  Never `memstore put` for these rows, and never a transcript: the aliases are
+  what makes a later paraphrase find it. The kinds and their rules live in cap's
+  `.agents/specs/usage.md`.
 - **fs for coordination.** `fs` is on PATH in every project. Ask `fs plan` at the
   top of every turn: it names the one next command, or why there is nothing to run.
   Run that, then ask again — never two steps from one answer. One task per session.
