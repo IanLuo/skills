@@ -14,6 +14,13 @@ cap watches the fs board and recommends work. The user names a task; cap
 launches one command from knowledge and records one `cap.act`. Nothing
 launches on the 30 s clock.
 
+## Memory
+
+- At a round boundary — a commit, a locked doc, or a decision the user made — write 1–8 rows to `cap:<project>`: kind from cap's `.agents/specs/usage.md`, text ending `aliases: a, b, c`. Never a transcript.
+- Recall before answering anything about the past: `memstore search -k 5 <words>`, `memstore recent -k 10 cap:<project>`. One search from a paraphrase; a miss means the aliases were wrong.
+- A wrong row is superseded, never edited: `memstore put` the new one, then `memstore close <old> <new>`.
+- The tick writes none of these: it has no model.
+
 ## Run it with JSON
 
 Call the CLI, read the JSON, then summarize.
