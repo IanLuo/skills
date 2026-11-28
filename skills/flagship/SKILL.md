@@ -68,13 +68,15 @@ append-only, so an upgrade does not repair it — re-add the task.
 
 ## The agent's loop
 
-**Ask first, every turn.** `fs plan --project demo --session "$FS_SESSION"` answers from the rows:
-one command to run, or why there is nothing to run. Run that command, then ask again — never
-two steps from one answer, because the rows moved in between. The rest of this page says what
+**Ask first, every turn.** `fs plan` answers from the rows: one command to run, or why there is
+nothing to run. It needs no flags — `dispatch` puts `FS_SESSION` in the pane and the directory
+names the project — and `--project`/`--session` are how you ask about someone else's work. Run
+that command, then ask again — never two steps from one answer, because the rows moved in
+between. The rest of this page says what
 each verb means when the plan names it; it is not a second order to follow.
 
 ```bash
-fs plan   --project demo --session "$FS_SESSION"          # what next, and why
+fs plan                                                   # what next, and why
 fs claim  --project demo --session "$FS_SESSION"          # oldest eligible task
 fs claim  --project demo --session "$FS_SESSION" --task t-…  # a specific one
 fs report --project demo --session "$FS_SESSION" --task t-… --state progress --note "half way"
@@ -237,7 +239,7 @@ fs dispatch --project P --task TID [--kind pi|claude|codex] [--dir DIR] [--workt
             [--wait-seconds N] [--caller-pane PANE]
 fs path   --project P --path DIR
 fs reap   [--project P]
-fs plan   [--project P] [--session S] [--format json|table]
+fs plan   [--project P] [--session S] [--all] [--format json|table]
 fs status [--project P] [--session S] [--format json|table]
 ```
 
@@ -248,9 +250,15 @@ successful `done` and is never a state you name. Roles: `dev` (default), `review
 ## Reading `plan`
 
 ```bash
-fs plan --project demo --format table          # a human: one line per open task
-fs plan --project demo --session s-1           # an agent: its own task only
+fs plan                        # where you stand: your task, or your project
+fs plan --all --format table   # a human: every project, one line per open task
+fs plan --project demo         # one project, from anywhere
 ```
+
+The plan answers for the work in front of you, not for the board: a bound session sees its
+own task, a directory inside a project sees that project (the inner one when projects nest),
+and `--all` — or a directory in no project — shows everything. `dispatch` puts the session in
+the pane's environment, so an agent fs started asks `fs plan` and needs no flag.
 
 Each step is a `state`, a `reason`, and at most one `command`. A step with a command is the
 next thing to run; a step without one says why to leave the task alone. The states:
