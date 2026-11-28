@@ -167,60 +167,28 @@ fs reap     --project demo                 # close the agents fs started whose r
   agent is left alone however long its checks run, and a pane fs has no launch row for is never
   touched.
 
-The round loop below predates `fs dispatch` and still works; prefer `fs dispatch` for anything
-new, because it owns the prompt and the launch record.
+The coordinator script is a loop over that answer, and nothing else:
 
 ```bash
-scripts/dispatch-review.sh --project demo --dry-run                  # what it would spawn
-scripts/dispatch-review.sh --project demo --commit HEAD              # one round, now
-scripts/dispatch-review.sh --project demo --commit HEAD --watch 30   # rounds until stopped
+scripts/dispatch-review.sh --project demo --dry-run   # the commands that would run
+scripts/dispatch-review.sh --project demo             # one round, now
+scripts/dispatch-review.sh --project demo --watch 60  # a round every minute
 ```
 
-- **A round** gives a fresh reviewer to each review that needs one: a review nobody has
-  reviewed yet, or one whose last verdict was `fail`/`blocked` and whose developer has reported
-  `dev-done` since. A review whose reviewer is still live is never dispatched over.
-- **Each reviewer reviews once, then its pane closes.** When fs shows the verdict, the
-  dispatcher closes the pane and removes the worktree. The clock is idle time, not total time:
-  a reviewer that is still working is never closed, however long its checks run. A reviewer is
-  given up on only when herdr reports it idle and fs has seen no write from it for a lease
-  (120 s), for `--wait` seconds in a row. Then its pane closes and the task stays open.
-- **A `fail` starts no round by itself.** The developer implements the feedback, reports
-  `dev-done`, and the next round dispatches a new reviewer. Until then the loop waits.
-- `--commit HEAD` is resolved at each round. A fixed sha would give round 2 the code round 1
-  reviewed. `--watch` therefore needs `HEAD`.
-- It reads `fs status`, mints a fresh session id per reviewer, splits a herdr pane, starts an
-  agent and prompts it with the claim, the declared checks, the report command and `done`.
-- **Success is the verdict in fs, not the spawn and not the claim.** A `done` closes the review;
-  a `fail` is the verdict that starts the wait for a fix. A reviewer that claims, runs the checks,
-  then reads past its 120 s lease reopens the task, and the dispatcher reports it as no verdict.
-  The prompt tells the reviewer to write a `progress` report at least every 90 s while it still
-  has reading to do, and to `done` as soon as it is finished. The reviewer writes its reports with
-  `--role review`; without it they are recorded as developer reports. herdr's
-  `agent_prompt_stalled` is a hint, not a verdict: it fires when the agent has not visibly started
-  within 5 s.
-- **The script spawns panes itself**, so it can dispatch over a live claim that fs dispatch
-  would refuse; that is why it waits for the lease. `fs dispatch` is the narrower, safer
-  command: one agent, one task, one record.
-- `--commit` gives each reviewer `git worktree add --detach <commit>`. fs records no commit, so
-  AC5's "detached at the reviewed commit" is the dispatcher's job; without it the reviewer
-  runs in `--cwd` (default `$PWD`). The worktree is removed when the round ends, so a round
-  leaves nothing behind; one a reviewer changed is kept, and named.
-- **The task's `project_path` is not used.** A reviewer's directory is `--cwd` or the
-  `--commit` worktree, so dispatching from the wrong directory points the checks at the wrong
-  tree, and a check that passes there is evidence of nothing. Without `--commit`, the script
-  refuses when a task records an absolute `project_path` that differs from the directory it
-  would use.
-- `MEMSTORE_DB` is passed into the prompt. A spawned pane inherits herdr's environment, not
-  this shell's, so without it the reviewer reads `~/.memstore/memory.db`, finds no such task
-  and correctly refuses — a silent, confusing failure.
-- Freshness is **not** the trigger, and the two reports are compared with each other, never with
-  the clock. Any observation older than the 120 s lease reads `unknown`, so waiting for a *fresh*
-  `dev-done` starves every slow review. Adding the review task is the signal for round 1; after a
-  `fail`, the next round is "the developer reported `dev-done` more recently than the reviewer said
-  `fail`", which is a comparison of ages and holds however long both sat there.
-- The reviewer's own claim keeps its task `claimed` for up to 120 s after it finishes. That is why
-  a round 2 waits: `fs status` shows `claimed` while the failed reviewer's lease is live, and the
-  dispatcher treats a live claim as somebody else still working.
+- **It decides nothing.** It asks `fs plan` for the steps whose state is `review-ready`,
+  runs the command each step printed, waits until each review leaves `working`, then runs
+  `fs reap`. The checkout, the session id, the prompt and the launch row are fs's.
+- **It refuses a command that is not an `fs dispatch`**, so the plan's text is the only thing
+  that can run — no second opinion about which review needs a reviewer.
+- **A round ends on the verdict, not on the spawn.** `done` closes the review; `needs-fix` is
+  the `fail`/`blocked` that sends the work back to the developer; `gate-refused` is the gate
+  declining and naming what is missing. A reviewer that never claims, or lets its lease lapse,
+  is reported as no verdict and the task stays open for the next round.
+- **Nothing is killed for taking long.** A working agent is never closed, so `--wait` is a
+  bound on how long the coordinator waits, not a deadline for the reviewer.
+- `--commit` and `--cwd` are gone: `fs dispatch --worktree` makes the checkout at the commit
+  the developer reported, because the party under review must not pick what it is measured
+  against.
 
 `fs status --format table` now carries a `PROCESS` column — `working`, `idle`, `gone`, or `-`
 when fs has no launch record — so a silent agent and a dead one are no longer the same row.
