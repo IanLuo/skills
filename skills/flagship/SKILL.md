@@ -244,12 +244,15 @@ fs report --project P --session S --task TID --state S [--role dev|review|runtim
 fs done   --project P --session S --task TID [--note TEXT]
 fs dispatch --project P --task TID [--kind pi|claude|codex] [--dir DIR] [--worktree]
             [--wait-seconds N] [--caller-pane PANE]
+fs path   --project P --path DIR
 fs reap   [--project P]
 fs plan   [--project P] [--session S] [--format json|table]
 fs status [--project P] [--session S] [--format json|table]
 ```
 
-States: `progress`, `dev-done`, `pass`, `fail`, `blocked`. Roles: `dev` (default), `review`, `runtime`.
+States: `progress`, `dev-done`, `pass`, `fail`, `blocked`, `refused`. `refused` is written by
+`fs done` when the gate declines to close; it is not a verdict. `closed` is written by a
+successful `done` and is never a state you name. Roles: `dev` (default), `review`, `runtime`.
 
 ## Reading `plan`
 
