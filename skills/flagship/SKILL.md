@@ -167,15 +167,16 @@ fs reap     --project demo                 # close the agents fs started whose r
   agent is left alone however long its checks run, and a pane fs has no launch row for is never
   touched.
 
-Nothing dispatches on its own. The party above the round — a user, a coordinator, or the
-`cap` watcher — asks `fs plan` and runs the command it prints, then asks again. That is the
-whole loop, and it lives in the rows: two copies of it is how they stop agreeing.
+Nothing dispatches on its own. The party above the round — a user, or the session that owns the
+work — asks `fs plan` and runs the command it prints, then asks again. That is the whole loop,
+and it lives in the rows: two copies of it is how they stop agreeing. `cap` watches the board
+and records memory; it launches nothing.
 
 - **Re-dispatch is `fs dispatch` again**, once the plan says `review-ready`: a gone pane is the
   recovery the no-retry rule leaves open, and the replacement names the attempt it ends.
 - **A round ends on the verdict, not on the spawn.** `done` closes the review; `needs-fix` is
-  the `fail`/`blocked` that sends the work back to the developer; `gate-refused` is the gate
-  declining and naming what is missing. A reviewer that never claims, or lets its lease lapse,
+  the `fail`/`blocked` — a failed review question counts — that sends the work back to the
+  developer at a new digest; `gate-refused` is the gate declining and naming what is missing. A reviewer that never claims, or lets its lease lapse,
   leaves the task open for the next round.
 - **`fs reap` clears the panes and checkouts of rounds that ended** — only what fs made, only
   while clean, and never a pane a live process could be writing in.
