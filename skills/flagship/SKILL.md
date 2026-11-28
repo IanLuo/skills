@@ -247,6 +247,21 @@ States: `progress`, `dev-done`, `pass`, `fail`, `blocked`, `refused`. `refused` 
 `fs done` when the gate declines to close; it is not a verdict. `closed` is written by a
 successful `done` and is never a state you name. Roles: `dev` (default), `review`, `runtime`.
 
+## Which agent runs
+
+There is no verb for this: a preference is data, so it is a note written with memstore's CLI.
+
+```bash
+memstore put -scope fs:P -kind knowledge -title agents \
+  -text 'fs.agents: dev = claude, opencode, pi | review = claude'
+```
+
+`dispatch` starts the first kind listed for the task's role; `--kind` overrides one run; no
+note means `pi`. The newest note counts, a note naming no kinds is ignored so a typo never
+starts an agent nobody asked for, and `plan` prints the kind it read in the command it names.
+When a kind will not start, write a new note: the ladder moves by what you record, not by
+fs retrying quietly.
+
 ## Reading `plan`
 
 ```bash
