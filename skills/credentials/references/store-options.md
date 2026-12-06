@@ -1,8 +1,10 @@
 # cred — where the passphrase can come from
 
-Status: researched 2026-11-22 on macOS 26.6.2, **not decided, nothing implemented**.
-This page records what was ruled out and why, so a later session does not re-run
-the same tests.
+Status: researched 2026-11-22 on macOS 26.6.2. The cheap mitigation below is
+implemented (2026-12-06): `cred acl` and `cred acl reset`. **Option A, GPG plus a
+GUI pinentry, is the next unlock path — documented here, not implemented.** This
+page records what was ruled out and why, so a later session does not re-run the
+same tests.
 
 ## The two problems this answers
 
@@ -67,7 +69,12 @@ Same entitlement, same AMFI kill. Not an escape from #2.
 
 ## Options still open
 
-### A. GPG + a GUI pinentry (the file-based route)
+### A. GPG + a GUI pinentry (the file-based route) — the chosen next step
+
+**Decided 2026-12-06, not implemented.** This is the next unlock path: it drops
+the Always Allow button completely (there is no trusted-app list in the way), it
+keeps the passphrase cache in RAM only, and it ports to a Linux agent with a
+logged-in desktop. Everything below is the design, to implement as one change.
 
 `gpg-agent` + `pinentry-mac` gives what cred needs: a GUI dialog that any process can
 trigger with no TTY, a passphrase cache **in RAM only**, and nothing but GPG files at
@@ -114,27 +121,37 @@ cache in the trust path.
   reference machine; `nixpkgs#pinentry_mac` is the route (reported as 1.3.1.1 by a package
   index, not installed here), and the repo rule is
   that the flake owns the recipe.
-- Is a Keychain item's **trusted-app list readable without an approval**? If yes, a
-  pre-flight check is nearly free; if no, it costs a dialog and buys much less.
+- Is a Keychain item's **trusted-app list readable without an approval**? **Yes —
+  measured 2026-12-06.** `security find-generic-password` (no `-w`) returns the
+  keychain path and attributes with no prompt, and `security dump-keychain -a`
+  returns the ACLs with no prompt; only the item's data is gated. `security` has
+  no per-item ACL dump, though, so the check walks the whole keychain: 287 items
+  took ~2 min (132 s measured) on the reference machine after the early exit
+  once the item is classified. Implemented as `cred acl`; the cost is why it is
+  an audit verb rather than a per-command step.
 
-## If nothing changes: the cheap mitigation
+## The cheap mitigation (implemented 2026-12-06)
 
-Whatever the passphrase source, "Always Allow" clicked by accident currently makes
-every later read silent and permanent, and nothing reports it. Two verbs close that:
+Whatever the passphrase source, "Always Allow" clicked by accident makes every
+later read silent and permanent. Two verbs make that visible and reversible:
 
-- `cred acl` — read the item's trusted-app list, die if it is non-empty.
-- `cred acl reset` — read the passphrase once, delete the item, re-add it with `-T ""`.
+- `cred acl` — read the item's trusted-app list, exit non-zero if it is non-empty.
+- `cred acl reset` — verify the passphrase, delete the item, re-add it with `-T ""`.
 
 That does not remove the button. It turns it from silent-and-permanent into
 visible-and-reversible, which is the same trade the SKILL page already makes for the
 dialog itself: a prompt cannot be made unforgeable, but it can be made auditable.
 
+The GPG route in option A removes the item, and with it the button and this check.
+That is the reason to take it, not just a nicer dialog.
+
 ## Evidence boundary
 
 Observed on this machine: the six signing results, the absence of any `security` verb
 for the DP keychain, the absence of `gpg`/`op`/`bw`/`keepassxc-cli`, the one Apple
-Development identity. Read from source or upstream docs: the pinentry protocol's
-`allow-external-password-cache` condition, `gpg-agent`'s cache defaults,
-`pinentry-gtk-2`'s checkbox guard, `passwords.app`'s access groups, TN3137.
+Development identity; on 2026-12-06, the prompt-free `find`/`dump-keychain -a` reads
+and the ~120 s whole-keychain ACL dump. Read from source or upstream docs: the
+pinentry protocol's `allow-external-password-cache` condition, `gpg-agent`'s cache
+defaults, `pinentry-gtk-2`'s checkbox guard, `passwords.app`'s access groups, TN3137.
 Inferred, not verified: pinentry-mac's handling of `no-allow-external-cache`; whether
 a GUI pinentry behaves correctly when the caller has no controlling terminal.
