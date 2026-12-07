@@ -11,8 +11,8 @@ Provenance — the canonical spec lives at:
     SPEC_SOURCE        https://agentskills.io/specification
 Validator reference (the rules below are synced from):
     SPEC_VALIDATOR     https://github.com/anthropics/skills/blob/main/skills/skill-creator/scripts/quick_validate.py
-    SPEC_PINNED_REF    57546260929473d4e0d1c1bb75297be2fdfa1949  (anthropics/skills commit rules were last synced from)
-    SPEC_REVIEWED      2026-06
+    SPEC_PINNED_REF    c82f95bc9d46711013adb11f692bcd915f559ce0  (anthropics/skills commit rules were last synced from)
+    SPEC_REVIEWED      2026-12
 
 YAML parsing: PyYAML is the primary parser (matches the official validator
 exactly — handles block scalars, lists, quoted values). A stdlib-only fallback
@@ -39,8 +39,8 @@ SPEC_VALIDATOR = (
     "https://github.com/anthropics/skills/blob/main/skills/skill-creator/"
     "scripts/quick_validate.py"
 )
-SPEC_PINNED_REF = "57546260929473d4e0d1c1bb75297be2fdfa1949"  # anthropics/skills main, synced 2026-06
-SPEC_REVIEWED = "2026-06"
+SPEC_PINNED_REF = "c82f95bc9d46711013adb11f692bcd915f559ce0"  # anthropics/skills main, synced 2026-12
+SPEC_REVIEWED = "2026-12"
 
 # ── Spec (the single source of truth) ─────────────────────────────────────
 SPEC = {
