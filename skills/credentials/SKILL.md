@@ -12,10 +12,10 @@ metadata:
 (`~/.config/cred/vault`) and injects them into a command's environment without
 printing them. There is deliberately **no `get` verb** — a secret value exists
 only inside a child process, never in your output. It runs on macOS and Linux —
-the Keychain path (`cred remember`) is macOS-only — and needs a POSIX shell plus
-the usual Unix tools (`bash`, `awk`, `find`, `mktemp`, `openssl`, `head`, `od`,
-`tr`, `date`, `seq`, `ps`, `sort`, `chmod`, `nohup`, `kill`, `basename`), and the
-`cred-run` binary for `run`.
+the Keychain paths (`cred remember`, `cred acl`) are macOS-only — and needs a
+POSIX shell plus the usual Unix tools (`bash`, `awk`, `find`, `openssl`, `od`,
+`tr`, `date`, `seq`, `ps`, `sort`, `chmod`, `nohup`, `kill`, `basename`, `sed`),
+and the `cred-run` binary for `run`.
 
 The entrypoint is `scripts/cred.sh` (a thin dispatcher for the interactive
 verbs) plus the compiled Rust binary `scripts/cred-run` (resolve + inject +
@@ -102,6 +102,8 @@ cred list [profile]               # names + non-secret values; secrets show as @
 cred unlock                       # open a 5-min window (approve a dialog)
 cred lock                         # re-lock now
 cred run <profile> -- <cmd> ...   # open a window if closed, then inject + run + scrub
+cred acl                          # check the Keychain item's trusted-app list
+cred acl reset                    # rebuild it with no trusted apps (human)
 ```
 
 Where `cred` is `bash <repo>/skills/credentials/scripts/cred.sh`. Nothing puts
@@ -149,7 +151,9 @@ whose first word isn't listed.
   on a TTY, during setup.
 - Every secret value is replaced with `***` in stdout *and* stderr before it
   reaches you. Values shorter than 6 chars are skipped (redacting them would
-  mangle ordinary text) — treat those as effectively unredacted.
+  mangle ordinary text), so `cred add` refuses to store one.
+- The Keychain item starts with no trusted apps, so every read asks; `cred acl`
+  checks that it stayed that way, and `cred acl reset` rebuilds it.
 - A closed window is opened for you — with `cred remember` that is an approval
   dialog; a refusal fails as `vault is LOCKED`, it does not hang, and it never
   runs the command without credentials.
@@ -165,20 +169,21 @@ whose first word isn't listed.
 - **The scrub stops accidents, not intent.** `cred run svc -- sh -c 'base64 <<< "$TOKEN"'`
   prints the secret in a form the scrubber cannot match. Coming through
   `cred run` does not make output safe to re-publish.
-- **`cred add` writes the whole decrypted vault to a 0600 temp file in `$TMPDIR`
-  for the duration of the command** (two 200 000-iteration `openssl` passes;
-  ~0.4 s measured warm, longer under load) and removes it at exit. It also
-  passes the passphrase via `openssl`'s environment (never argv). A sibling
-  same-user process polling during that window could catch either. `cred unlock`
-  creates no temp file — it decrypts straight into the holder's stdin.
+- **`cred add` keeps the decrypted vault in shell memory, not a temp file.** It
+  decrypts into a variable (as `cred unlock` does), edits it there, and pipes it
+  back into `openssl`; only the re-encrypted vault is written. The passphrase
+  still travels through `openssl`'s environment, never argv, so a same-user
+  process can read it or attach a debugger. Smaller window, not a closed one.
 - **The allow-list checks only the command's first word.** `cred run github -- gh api repo ...`
   is allowed; arguments are not screened. Keep the list tight to the tools you
   trust.
-- **A secret shorter than 6 chars will not be scrubbed from output.** Don't
-  store secrets under 6 characters, or accept that they can leak into output.
-- **Never click "Always Allow" on the passphrase dialog.** It adds `security` to
-  the item's trusted list, and from then on any process reads the passphrase
-  silently and permanently — worse than any plaintext cache. `Allow`/`Deny` only.
+- **A secret shorter than 6 chars is refused by `cred add`** — it would not be
+  scrubbed. An entry stored by an older cred can still be short; replace it.
+- **Never click "Always Allow" — `Allow` or `Deny` only.** It adds the asking app
+  to the item's trusted list, which then reads the passphrase silently, forever.
+  `cred acl` detects it (non-zero); `cred acl reset` clears it. The check walks
+  the whole Keychain, so it can take minutes on a large login keychain — see
+  [references/store-options.md](references/store-options.md).
 - **Approving a read costs a password entry, not a click.** macOS requires your
   login keychain password to authorize the ACL change, so each window you open
   means typing it once. Touch ID would need an access-control flag only the

@@ -49,7 +49,7 @@ done
 # ── 2. Upstream conformance ──────────────────────────────────────────────
 echo ""
 echo "── Upstream conformance (vs anthropics/skills quick_validate.py) ───────"
-UPSTREAM_PINNED_REF="57546260929473d4e0d1c1bb75297be2fdfa1949"
+UPSTREAM_PINNED_REF="c82f95bc9d46711013adb11f692bcd915f559ce0"
 UPSTREAM_URL="https://raw.githubusercontent.com/anthropics/skills/${UPSTREAM_PINNED_REF}/skills/skill-creator/scripts/quick_validate.py"
 UPSTREAM_CACHE="${TMPDIR:-/tmp}/skill-man-quick_validate-${UPSTREAM_PINNED_REF}.py"
 

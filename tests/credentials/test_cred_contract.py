@@ -28,6 +28,9 @@ Rules under test:
   8. cred-run without the CRED_* contract fails loudly instead of guessing
   9. upsert replaces a value containing & and | (the BSD-sed and & expansion bugs)
  10. cred list shows @secret, never a value
+ 11. cred acl passes only an item with no trusted apps (no Always Allow)
+ 12. cred acl reset verifies the passphrase before deleting, then re-adds with -T ""
+ 13. cred add refuses a secret under 6 chars and writes no plaintext vault file
 
 Usage: python3 tests/credentials/test_cred_contract.py     (run from anywhere)
 Exit: 0 all pass (or skipped, if cred-run is not built), 1 any fail.
@@ -68,14 +71,28 @@ SHIM = '''#!/usr/bin/env bash
 # test double for macOS `security` (see make_shim)
 d="${SHIM_DIR:?SHIM_DIR unset}"
 printf '%s\\n' "$@" > "$d/argv"
-if [ "${1:-}" = "-i" ]; then
-  cat > "$d/stdin" && exit 0
-fi
-case "$(cat "$d/mode" 2>/dev/null || echo value)" in
-  absent) exit 44 ;;
-  denied) exit 128 ;;
-  value)  printf '%s' "$(cat "$d/value" 2>/dev/null)" ;;
+printf '%s\\n' "$*" >> "$d/calls"
+case "${1:-}" in
+  -i)
+    cat > "$d/stdin" && exit 0 ;;
+  dump-keychain)
+    [ -f "$d/dumpfail" ] && exit 1
+    cat "$d/dump" 2>/dev/null || exit 1
+    exit 0 ;;
+  delete-generic-password)
+    exit 0 ;;
+  find-generic-password)
+    case "$(cat "$d/mode" 2>/dev/null || echo value)" in
+      absent) exit 44 ;;
+      denied) exit 128 ;;
+    esac
+    case " $* " in
+      *" -w "*) printf '%s' "$(cat "$d/value" 2>/dev/null)" ;;
+      *) cat "$d/find" 2>/dev/null || exit 44 ;;
+    esac
+    exit 0 ;;
 esac
+exit 1
 '''
 
 
@@ -94,6 +111,56 @@ def set_keychain(mode, value=""):
     """absent = never remembered, denied = you clicked Deny, value = approved."""
     (SHIM_DIR / "mode").write_text(mode)
     (SHIM_DIR / "value").write_text(value)
+
+
+KC_PATH = "/Users/x/Library/Keychains/login.keychain-db"
+# What `security find-generic-password` prints for the item with no -w: the
+# keychain that holds it, then attributes. No prompt, no data.
+FIND_OUT = (
+    f'keychain: "{KC_PATH}"\nversion: 512\nclass: "genp"\nattributes:\n'
+    '    "acct"<blob>="cred"\n'
+    '    "svce"<blob>="cred-vault-passphrase"\n'
+)
+
+
+def acl_dump(applications):
+    """One record of `security dump-keychain -a` for the cred item.
+
+    `applications` is the full line: `applications (0):` when the item has no
+    trusted apps, `applications: <null>` for -A, or `applications (1):` followed
+    by the app path — what clicking Always Allow produces.
+    """
+    return (
+        f'keychain: "{KC_PATH}"\n'
+        "version: 512\n"
+        'class: "genp"\n'
+        "attributes:\n"
+        '    "acct"<blob>="cred"\n'
+        '    "svce"<blob>="cred-vault-passphrase"\n'
+        "access: 3 entries\n"
+        "    entry 0:\n"
+        "        authorizations (6): decrypt derive export_clear export_wrapped mac sign\n"
+        "        don't-require-password\n"
+        "        description: cred-vault-passphrase\n"
+        f"        {applications}\n"
+        "    entry 1:\n"
+        "        authorizations (1): encrypt\n"
+        "        don't-require-password\n"
+        "        description: cred-vault-passphrase\n"
+        "        applications: <null>\n"
+        "    entry 2:\n"
+        "        authorizations (1): change_acl\n"
+        "        don't-require-password\n"
+        "        description: cred-vault-passphrase\n"
+        "        applications (0):\n"
+    )
+
+
+def set_acl_item(applications="applications (0):"):
+    """Make the shim report an item whose decrypt ACL is `applications`."""
+    set_keychain("value")
+    (SHIM_DIR / "find").write_text(FIND_OUT)
+    (SHIM_DIR / "dump").write_text(acl_dump(applications))
 
 
 def base_env(cred_dir, extra=None):
@@ -583,6 +650,115 @@ def main():
                     "unbound variable" not in r.stderr + r.stdout,
                     r.stderr,
                 )
+
+    # 18. `cred acl`: does the item still gate every read? Nothing here needs a
+    # vault — the check is about the Keychain, not the vault.
+    with tempfile.TemporaryDirectory() as td:
+        acl_dir = pathlib.Path(td)
+
+        set_acl_item("applications (0):")
+        r = cred(acl_dir, "acl")
+        check("acl passes an item with no trusted apps", r.returncode == 0, r.stderr)
+        check("acl says every read asks", "none" in r.stdout, r.stdout)
+
+        set_acl_item("applications (1):\n            /usr/bin/security")
+        r = cred(acl_dir, "acl")
+        check("acl fails after Always Allow", r.returncode != 0, f"exit={r.returncode}")
+        check("acl names the cause", "Always Allow" in r.stderr, r.stderr)
+        check("acl points at the fix", "acl reset" in r.stderr, r.stderr)
+
+        set_acl_item("applications: <null>")
+        r = cred(acl_dir, "acl")
+        check(
+            "acl fails when ANY application is trusted",
+            r.returncode != 0 and "ANY" in r.stderr,
+            f"exit={r.returncode} err={r.stderr!r}",
+        )
+
+        set_keychain("absent")
+        r = cred(acl_dir, "acl")
+        check(
+            "acl with no item is not a failure",
+            r.returncode == 0 and "no Keychain item" in r.stdout,
+            f"exit={r.returncode} out={r.stdout!r} err={r.stderr!r}",
+        )
+
+        set_acl_item("applications (0):")
+        (SHIM_DIR / "dumpfail").touch()
+        r = cred(acl_dir, "acl")
+        check("acl fails closed when the list cannot be read", r.returncode != 0, f"exit={r.returncode}")
+        check("the failure is reported, not silent", "trusted-app" in r.stderr, r.stderr)
+        (SHIM_DIR / "dumpfail").unlink()
+
+    # 19. `cred acl reset`: the passphrase is checked before anything is deleted,
+    # then the item is rebuilt from nothing with -T "".
+    with tempfile.TemporaryDirectory() as td:
+        rst = pathlib.Path(td)
+        on_a_real_tty(["init"], rst, [PASSPHRASE, PASSPHRASE])
+        set_acl_item("applications (1):\n            /usr/bin/security")
+        calls_before = (SHIM_DIR / "calls").read_text() if (SHIM_DIR / "calls").exists() else ""
+
+        code, out = on_a_real_tty(["acl", "reset"], rst, ["wrong-pass"])
+        check("acl reset refuses a wrong passphrase", code != 0, out)
+        calls = (SHIM_DIR / "calls").read_text()
+        check(
+            "a wrong passphrase deletes nothing",
+            "delete-generic-password" not in calls[len(calls_before):],
+            calls[len(calls_before):],
+        )
+
+        code, out = on_a_real_tty(["acl", "reset"], rst, [PASSPHRASE])
+        check("acl reset completes", code == 0, out)
+        calls = (SHIM_DIR / "calls").read_text()[len(calls_before):]
+        check(
+            "acl reset deletes the item",
+            "delete-generic-password -s cred-vault-passphrase -a cred" in calls,
+            calls,
+        )
+        stdin = (SHIM_DIR / "stdin").read_text()
+        check("acl reset re-adds it with no trusted apps", '-T ""' in stdin, stdin)
+        check("acl reset stores the verified passphrase", PASSPHRASE.encode().hex() in stdin, stdin)
+        check(
+            "acl reset is in the audit trail",
+            "acl reset" in (rst / "unlock.log").read_text(),
+            (rst / "unlock.log").read_text(),
+        )
+
+    # 20. `cred add` hardenings: a secret the scrubber would ignore is refused,
+    # and the decrypted vault never touches the disk on the way in.
+    with tempfile.TemporaryDirectory() as td:
+        hard = pathlib.Path(td) / "hard"
+        on_a_real_tty(["init"], hard, [PASSPHRASE, PASSPHRASE])
+
+        short = "abcde"  # 5 chars: below MIN_SCRUB_LEN, so it could never be scrubbed
+        code, out = on_a_real_tty(["add", "svc", "TOK"], hard, [short])
+        check("add refuses a 5-character secret", code != 0, out)
+        check("the refusal explains the 6-character rule", "at least 6" in out, out)
+        check("the short secret is not echoed", short not in out, out)
+
+        six = "abcdef"  # the first length the scrubber acts on
+        code, out = on_a_real_tty(["add", "svc", "TOK"], hard, [six, PASSPHRASE])
+        check("add accepts a 6-character secret", code == 0, out)
+        check("the 6-character secret is not echoed", six not in out, out)
+
+        plain = subprocess.run(
+            ["openssl", "enc", "-d", "-aes-256-cbc", "-pbkdf2", "-iter", "200000",
+             "-pass", "env:CRED_PW", "-in", str(hard / "vault")],
+            env=dict(os.environ, CRED_PW=PASSPHRASE),
+            capture_output=True, text=True,
+        )
+        check("the 6-character secret is stored", f"svc\tTOK\t{six}" in plain.stdout, plain.stdout)
+
+        # No decrypted temp file: `add` must work with a TMPDIR that does not
+        # exist. The old path decrypted the whole vault into `mktemp $TMPDIR/...`
+        # and failed here.
+        code, out = on_a_real_tty(
+            ["add", "svc", "TOK2"], hard, [SECRET, PASSPHRASE],
+            extra={"TMPDIR": str(hard / "missing-tmp")},
+        )
+        check("add needs no writable TMPDIR", code == 0, out)
+        left = [p for p in hard.rglob("*") if p.is_file() and SECRET in p.read_text(errors="ignore")]
+        check("add leaves no plaintext vault behind", not left, str(left))
 
     print(f"\n  {PASS} passed, {len(FAILS)} failed")
     return 1 if FAILS else 0

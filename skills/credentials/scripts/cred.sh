@@ -11,6 +11,8 @@
 #   cred unlock                        hold the vault in memory for 5 min
 #   cred lock                          close that window now
 #   cred run <profile> -- <cmd> [args] run cmd, injecting secrets + scrubbing output
+#   cred acl                           check the Keychain item's trusted-app list
+#   cred acl reset                     rebuild that item with no trusted apps
 #
 # Secrets live in an encrypted vault file (~/.config/cred/vault) at rest, behind a
 # passphrase the human sets. `cred unlock` decrypts it into a detached holder
@@ -62,7 +64,7 @@ require_tty() { [ -t 0 ] || die "this verb needs an interactive terminal (run it
 valid_profile() { [[ "$1" =~ ^[A-Za-z0-9_-]+$ ]]; }
 
 # Temp files to remove on exit. EXIT (not RETURN) so it also fires on set -e
-# abort and die — a RETURN trap would orphan plaintext vault temp files. An
+# abort and die — a RETURN trap would orphan a half-written profile. An
 # array, quoted at the trap: these paths sit under $TMPDIR/$CRED_DIR, and an
 # unquoted list word-splits on whitespace, so one space in either path makes rm
 # fail and leaves the whole decrypted vault on disk.
@@ -88,6 +90,8 @@ Usage:
   cred unlock [--for <secs>]        hold the vault in memory (default 5 min)
   cred lock                          close that window now
   cred run <profile> -- <cmd> [args] run cmd, injecting secrets + scrubbing output
+  cred acl                           check the Keychain item's trusted-app list
+  cred acl reset                     rebuild that item with no trusted apps
 
 Setup (once):
   cred init                          # sets the vault passphrase (human)
@@ -101,6 +105,7 @@ Use:
   cred run github -- gh api user     # token injected, output scrubbed; opens the
                                      # window itself if closed (asks for approval)
   cred list github                   # names + non-secret values; secrets as @secret
+  cred acl                           # exits non-zero if any app may read the passphrase
 
 There is no `get` verb — a secret value exists only inside the child process.
 Full guide: skills/credentials/references/usage.md
@@ -117,10 +122,11 @@ read_secret() { # $1 = prompt label (to stderr)
   printf '%s' "$out"
 }
 
-# Encrypt a plaintext file into the vault. Call with CRED_PW=… set (env, never argv).
-VENC() { # $1 = plaintext file
+# Encrypt a plaintext vault arriving on stdin. Call with CRED_PW=… set (env,
+# never argv). Only the ciphertext is ever a file.
+VENC() {
   local out="$VAULT.tmp.$$" # unique per process: concurrent adds can't clobber each other's tmp
-  "$OPENSSL" enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:CRED_PW -in "$1" -out "$out" \
+  "$OPENSSL" enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:CRED_PW -out "$out" \
     || { rm -f "$out"; return 1; }
   mv "$out" "$VAULT"
 }
@@ -165,15 +171,15 @@ upsert() {
   ' "$f" > "$f.new" && mv "$f.new" "$f"
 }
 
-# In a decrypted vault (profile<TAB>var<TAB>value lines), drop any line matching
-# (profile,var) and append the new one. Preserves the header/comment lines.
-vault_put() { # $1 = file, $2 = profile, $3 = var, $4 = value
-  local f="$1" p="$2" v="$3" val="$4"
-  awk -v p="$p" -v v="$v" 'BEGIN{FS=OFS="\t"} !($1==p && $2==v)' "$f" > "$f.new" || true
-  chmod 600 "$f.new" # shell `>` creates it 0644 — a full-vault plaintext must not sit wider than 0600
-  : >> "$f.new"
-  printf '%s\t%s\t%s\n' "$p" "$v" "$val" >> "$f.new"
-  mv "$f.new" "$f"
+# In a decrypted vault (profile<TAB>var<TAB>value lines) on stdin, drop any line
+# matching (profile,var), append the new one, and print the result. The value
+# travels in awk's environment: its argv is world-readable.
+vault_put() { # $1 = profile, $2 = var, $3 = value
+  CRED_VP_PROFILE="$1" CRED_VP_VAR="$2" CRED_VP_VAL="$3" awk '
+    BEGIN { FS = OFS = "\t"; p = ENVIRON["CRED_VP_PROFILE"]; v = ENVIRON["CRED_VP_VAR"]; val = ENVIRON["CRED_VP_VAL"] }
+    !($1 == p && $2 == v) { print }
+    END { print p, v, val }
+  '
 }
 
 valid_name() { [[ "$1" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; }
@@ -192,9 +198,7 @@ cmd_init() {
   pw="$(read_secret 'vault passphrase (hidden): ')"
   pw2="$(read_secret 'confirm passphrase (hidden): ')"
   [ "$pw" = "$pw2" ] || die "passphrases do not match"
-  printf '%s\n' "$HEADER" > "$VAULT.plain"
-  CRED_PW="$pw" VENC "$VAULT.plain"
-  rm -f "$VAULT.plain"
+  printf '%s\n' "$HEADER" | CRED_PW="$pw" VENC
   printf 'created encrypted vault %s\n' "$VAULT"
   printf 'profiles live in %s\n' "$PROFILE_DIR"
   printf 'relocks %ss after unlock — run "cred unlock" to open a window\n' "$TTL"
@@ -210,16 +214,21 @@ cmd_add() {
   local secret
   secret="$(read_secret "secret for $profile/$var (hidden): ")"
   case "$secret" in *$'\n'*) die "secret must be a single line" ;; esac
+  # The scrubber ignores values under 6 chars, so accepting one would be
+  # accepting a secret that can land in output in clear.
+  [ "${#secret}" -ge 6 ] \
+    || die "secret must be at least 6 characters — shorter values are not scrubbed from command output"
 
-  local pw tmp
+  local pw plain stored
   pw="$(read_secret 'vault passphrase (hidden): ')"
-  tmp="$(mktemp "${TMPDIR:-/tmp}/cred.XXXXXX")"
-  TMPFILES+=("$tmp" "$tmp.new")
-  CRED_PW="$pw" VDEC "$tmp" || die "wrong passphrase (or corrupt vault)"
-  [ "$(head -n1 "$tmp")" = "$HEADER" ] || die "wrong passphrase (or corrupt vault)"
+  # Decrypt straight into this shell's memory, the way `cred unlock` does: no
+  # decrypted vault on disk, not even briefly. Only ciphertext is written.
+  plain="$(CRED_PW="$pw" VDEC -)" || die "wrong passphrase (or corrupt vault)"
+  [ "${plain%%$'\n'*}" = "$HEADER" ] || die "wrong passphrase (or corrupt vault)"
 
-  vault_put "$tmp" "$profile" "$var" "$secret"
-  CRED_PW="$pw" VENC "$tmp"
+  stored="$(printf '%s\n' "$plain" | vault_put "$profile" "$var" "$secret")" \
+    || die "could not update the vault"
+  printf '%s\n' "$stored" | CRED_PW="$pw" VENC || die "could not write the vault"
 
   # Verify the value round-trips (readback compare, nothing printed).
   local got
@@ -231,8 +240,7 @@ cmd_add() {
   # A live holder is holding the *old* vault in memory, so it has to be replaced
   # — not refreshed — or `cred run` keeps resolving the previous value.
   if holder_running; then
-    start_holder < "$tmp"
-    rm -f "$tmp"
+    start_holder < <(printf '%s\n' "$stored")
   fi
 
   local f; f="$(profile_file "$profile")"
@@ -388,29 +396,142 @@ open_window() { # $1 = window length in seconds, default TTL
   start_holder < <(printf '%s\n' "$plain")
 }
 
+# Prompt for a passphrase on the TTY and check it against the vault before it is
+# stored: remembering a typo would make every later unlock fail. Prints it.
+read_verified_pass() {
+  local pw plain
+  pw="$(read_secret 'vault passphrase (hidden): ')"
+  plain="$(CRED_PW="$pw" VDEC -)" || die "wrong passphrase (or corrupt vault)"
+  [ "${plain%%$'\n'*}" = "$HEADER" ] || die "wrong passphrase (or corrupt vault)"
+  printf '%s' "$pw"
+}
+
+# Add or update the item with -T "": no trusted applications, so every read asks.
+# The value reaches `security` on stdin — never argv, which any same-user process
+# can read with ps. Hex, because interactive mode splits its input on whitespace
+# and a passphrase containing a space would arrive as several arguments.
+store_keychain_pass() { # $1 = passphrase
+  local hex
+  hex="$(printf '%s' "$1" | od -An -tx1 | tr -d ' \n')"
+  printf 'add-generic-password -a %s -s %s -X %s -T "" -U\n' "$KC_ACCOUNT" "$KC_SERVICE" "$hex" |
+    security -i >/dev/null || die "could not store the passphrase in the Keychain"
+}
+
 # Store the vault passphrase in the Keychain so an agent can open the window by
 # asking for approval. Once, by a human: the last time it is ever typed.
 cmd_remember() {
   require_tty
   command -v security >/dev/null || die "'security' is not available — this verb is macOS-only"
   [ -f "$VAULT" ] || die "no vault yet — run 'cred init'"
-  local pw hex plain
-  pw="$(read_secret 'vault passphrase (hidden): ')"
-  # Verify before storing: remembering a typo would make every later unlock fail.
-  plain="$(CRED_PW="$pw" VDEC -)" || die "wrong passphrase (or corrupt vault)"
-  [ "${plain%%$'\n'*}" = "$HEADER" ] || die "wrong passphrase (or corrupt vault)"
-  # The value reaches `security` on stdin — never argv, which any same-user
-  # process can read with ps. Hex, because interactive mode splits its input on
-  # whitespace and a passphrase containing a space would arrive as several
-  # arguments. -T "" is what makes every later read ask.
-  hex="$(printf '%s' "$pw" | od -An -tx1 | tr -d ' \n')"
-  printf 'add-generic-password -a %s -s %s -X %s -T "" -U\n' "$KC_ACCOUNT" "$KC_SERVICE" "$hex" |
-    security -i >/dev/null || die "could not store the passphrase in the Keychain"
+  local pw
+  pw="$(read_verified_pass)"
+  store_keychain_pass "$pw"
   log_unlock 'remember (passphrase stored in the Keychain)'
   printf 'remembered — agents now open the window by asking you to approve a read\n'
   printf 'approving means entering your LOGIN keychain password in that dialog (not the vault one)\n'
   printf 'cred will never ask you to type the vault passphrase again; a dialog that does is not cred.\n'
   printf 'never click "Always Allow": that would let any process read it silently, for good.\n'
+}
+
+# ── The item's ACL: was "Always Allow" clicked? ─────────────────────────
+#
+# An item created with -T "" has zero applications on its decrypt entry. Anything
+# that adds one — the Always Allow button adds whoever asked, -T app trusts one
+# app, -A trusts every app — turns every later read silent and permanent. The
+# list is readable without an approval: attributes and ACLs are not protected,
+# only the item's data is. So the check is free, and it is the thing that makes
+# the button visible instead of silent.
+
+# Classify the cred item's decrypt entry in `security dump-keychain -a` output
+# (stdin). Prints clean | apps | anyapp | missing. Stops at the item, so a big
+# keychain is not walked further than it has to be.
+acl_verdict() {
+  awk -v svc="$KC_SERVICE" -v acct="$KC_ACCOUNT" '
+    function classify(   i, svce_ok, acct_ok, auth) {
+      if (verdict != "") return
+      svce_ok = acct_ok = 0
+      for (i = 0; i < n; i++) {
+        if (rec[i] == "    \"svce\"<blob>=\"" svc "\"") svce_ok = 1
+        if (rec[i] == "    \"acct\"<blob>=\"" acct "\"") acct_ok = 1
+      }
+      if (!(svce_ok && acct_ok)) return
+      # Only the entry authorizing `decrypt` gates reads; the encrypt and
+      # change_acl entries are expected to differ.
+      for (i = 0; i < n; i++) {
+        if (rec[i] ~ /^        authorizations /) auth = rec[i]
+        else if (rec[i] ~ /^        applications/) {
+          if (index(auth, "decrypt") == 0) continue
+          if (rec[i] == "        applications (0):")        verdict = "clean"
+          else if (rec[i] == "        applications: <null>") verdict = "anyapp"
+          else                                               verdict = "apps"
+          return
+        }
+      }
+    }
+    BEGIN { n = 0; verdict = "" }
+    /^keychain: / { classify(); if (verdict != "") exit; n = 0; next }
+    { rec[n++] = $0 }
+    END { classify(); print (verdict == "" ? "missing" : verdict) }
+  '
+}
+
+cmd_acl() {
+  command -v security >/dev/null 2>&1 \
+    || die "'security' is not available — the trusted-app check is macOS-only"
+  local found kc rc verdict
+  rc=0
+  # `|| rc=$?` on purpose: a bare assignment from a failing substitution trips
+  # set -e, and 44 (no such item) is an answer here, not a failure.
+  found="$(security find-generic-password -s "$KC_SERVICE" -a "$KC_ACCOUNT" 2>/dev/null)" || rc=$?
+  case "$rc" in
+    44) printf 'no Keychain item for %s — nothing can be read silently\n' "$KC_SERVICE"; return 0 ;;
+    0)  ;;
+    *)  die "could not read the Keychain item (security exit $rc)" ;;
+  esac
+  kc="$(printf '%s\n' "$found" | sed -n '1s/^keychain: "\(.*\)"$/\1/p')"
+  [ -n "$kc" ] || die "could not tell which keychain holds the item"
+  # `security` can only dump a whole keychain, so the reader stops as soon as it
+  # has classified the item and `security` then gets SIGPIPE. That exit is the
+  # desired end, hence no pipefail here; a dump that fails for real leaves the
+  # verdict as `missing`.
+  verdict="$(set +o pipefail; security dump-keychain -a "$kc" 2>/dev/null | acl_verdict)"
+  case "$verdict" in
+    clean)
+      printf 'trusted apps: none — every read of the passphrase asks for approval\n'
+      return 0 ;;
+    apps)
+      err "trusted apps are set on the Keychain item: 'Always Allow' was clicked (or -T app was used)."
+      err "every process named there can now read the passphrase silently, forever."
+      err "run 'cred acl reset' to clear it."
+      return 1 ;;
+    anyapp)
+      err "the Keychain item is trusted by ANY application (-A): every process reads it silently."
+      err "run 'cred acl reset' to clear it."
+      return 1 ;;
+    *)
+      die "could not read the item's trusted-app list (is the Keychain locked?)" ;;
+  esac
+}
+
+# Delete the item and put it back with -T "". Deleting first is the point: -U
+# updates an item, and an update is not the same promise as a rebuild.
+cmd_acl_reset() {
+  require_tty
+  command -v security >/dev/null 2>&1 \
+    || die "'security' is not available — this verb is macOS-only"
+  [ -f "$VAULT" ] || die "no vault yet — run 'cred init'"
+  local pw rc
+  pw="$(read_verified_pass)"
+  rc=0
+  security delete-generic-password -s "$KC_SERVICE" -a "$KC_ACCOUNT" >/dev/null 2>&1 || rc=$?
+  # 44 = there was no item; 0 = it is gone. Anything else means it may still be
+  # there, so stop rather than report a reset that did not happen.
+  { [ "$rc" -eq 0 ] || [ "$rc" -eq 44 ]; } \
+    || die "could not delete the Keychain item (security exit $rc) — nothing changed"
+  store_keychain_pass "$pw"
+  log_unlock 'acl reset (trusted apps cleared)'
+  printf 'reset — the item has no trusted apps again, so every read asks for approval\n'
+  printf 'check it any time with "cred acl"\n'
 }
 
 # `cred unlock [--for <seconds>]`. The window defaults to $TTL because a longer
@@ -466,6 +587,12 @@ case "$verb" in
   unlock) cmd_unlock "$@" ;;
   remember) cmd_remember "$@" ;;
   lock)   cmd_lock ;;
+  acl)
+    case "${1:-}" in
+      "")    cmd_acl ;;
+      reset) [ $# -eq 1 ] || die "usage: cred acl reset"; cmd_acl_reset ;;
+      *)     die "usage: cred acl [reset]" ;;
+    esac ;;
   run)    cmd_run "$@" ;;
   -h|--help) usage ;;
   help)

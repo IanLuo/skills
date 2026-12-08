@@ -158,7 +158,7 @@ spec (compare `quick_validate.py`, bump `SPEC_PINNED_REF` + `.upstream`, re-run
 ## Spec cheatsheet (needed on every authoring task)
 
 Canonical spec: https://agentskills.io/specification (validator pinned at
-`anthropics/skills` `5754626`; `validate.py` is this repo's source of truth).
+`anthropics/skills` `c82f95b`; `validate.py` is this repo's source of truth).
 
 **Frontmatter** — only these keys are allowed:
 

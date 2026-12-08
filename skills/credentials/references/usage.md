@@ -3,10 +3,10 @@
 `cred` stores service credentials in a **passphrase-encrypted vault file** and
 injects them into a command's environment without ever printing a value. There
 is no `get` verb: a secret value exists only inside the child process. It runs on
-macOS and Linux — the Keychain path (`cred remember`) is macOS-only — and needs a
-POSIX shell plus the usual Unix tools (`bash`, `awk`, `find`, `mktemp`, `openssl`,
-`head`, `od`, `tr`, `date`, `seq`, `ps`, `sort`, `chmod`, `nohup`, `kill`,
-`basename`) and the `cred-run` binary for `run`.
+macOS and Linux — the Keychain paths (`cred remember`, `cred acl`) are
+macOS-only — and needs a POSIX shell plus the usual Unix tools (`bash`, `awk`,
+`find`, `openssl`, `od`, `tr`, `date`, `seq`, `ps`, `sort`, `chmod`, `nohup`,
+`kill`, `basename`, `sed`) and the `cred-run` binary for `run`.
 
 - Deployable entrypoint: `skills/credentials/scripts/cred.sh` (and the compiled
   `scripts/cred-run` binary it delegates `run` to).
@@ -51,6 +51,8 @@ Creates:
 | `cred unlock` | human or agent | open a window (approve a dialog, or type on a TTY) |
 | `cred lock` | anyone | close that window now |
 | `cred run <profile> -- <cmd> [args]` | agent or human | open a window if closed, then inject + run + scrub |
+| `cred acl` | anyone | trusted-app check on the Keychain item; non-zero means it can be read silently |
+| `cred acl reset` | human | verify the passphrase, delete the item, re-add it with no trusted apps |
 
 `cred help` / `cred --help` / `cred -h` print the same summary. `cred help run`
 delegates to `cred-run --help`.
@@ -105,12 +107,51 @@ cred add github GH_TOKEN
 ```
 
 - Reads the secret with echo off (`read -s`) — never appears in the transcript.
-- Rejects empty secrets.
+- Rejects empty secrets, and any secret shorter than **6 characters**: the
+  scrubber skips values that short, so storing one would store a secret that can
+  land in command output in clear.
 - Prompts for the vault passphrase (hidden) and re-encrypts the whole vault.
+- Decrypts straight into the shell's memory, the way `cred unlock` does — there
+  is no decrypted temp file to catch. Only the re-encrypted vault is written.
 - Writes `VAR=@secret` into the profile (a *reference*, not the value).
 - Verifies the stored value by reading it back and comparing (without printing).
-- Known limit: the whole decrypted vault is written to a 0600 temp file in
-  `$TMPDIR` for the duration of the command (~0.4 s measured) and removed at exit.
+
+### `cred acl`
+
+```bash
+cred acl
+# trusted apps: none — every read of the passphrase asks for approval
+```
+
+Reads the Keychain item's trusted-app list and exits non-zero if it is not
+empty. An item created by `cred remember` has **no** trusted apps, so every read
+raises the approval dialog. Clicking **Always Allow** adds the asking application
+to that list, and from then on it reads the passphrase silently, for good.
+`-T app` does the same for one named app; `-A` makes it readable by every app
+(reported as `ANY`).
+
+- Needs no vault: the check is about the Keychain, not the vault.
+- No item (nothing remembered) is **not** a failure — exits 0 and says so.
+- macOS-only. `security` is the only reader, and it can only dump a whole
+  keychain, so on a large login keychain the check can take a while (measured:
+  ~2 minutes for 287 items). It is an occasional audit, not a per-command step.
+- Exit codes: 0 = no trusted apps (or no item), 1 = trusted apps are set.
+
+### `cred acl reset`
+
+```bash
+cred acl reset
+# vault passphrase (hidden):  <type it, once>
+```
+
+Verifies the passphrase against the vault **before** touching the Keychain, then
+deletes the item and re-adds it with `-T ""`. That restores the prompt-every-read
+state and costs one passphrase entry; it does not change the vault.
+
+- Human-gated: needs a terminal, and asks for the vault passphrase.
+- A wrong passphrase deletes nothing.
+- Safe when there is no item: it just adds one, like `cred remember`.
+- Logged to `~/.config/cred/unlock.log` as `acl reset`.
 
 ### `cred set <profile> <VAR> <value>`
 
@@ -235,11 +276,13 @@ Rules:
   The protocol has no request that returns a value, so a client that is not
   `cred run` cannot ask for one — and still gets scrubbed, allow-listed output.
 - Output is scrubbed on both streams, inside the holder. Values shorter than 6
-  chars are **not** scrubbed (redacting them would mangle ordinary text) — don't
-  store short secrets.
+  chars are **not** scrubbed (redacting them would mangle ordinary text), which
+  is why `cred add` refuses to store one.
 - A closed window is a real boundary: the vault exists only as ciphertext, and
   the holder's memory is gone. `cred run` converts that into a fast, clear
   failure.
+- The passphrase item has no trusted apps, so a read is an approval. `cred acl`
+  checks that this is still true.
 
 ## 5. Known limits (do not paper over)
 
@@ -255,20 +298,23 @@ Rules:
    child's output. `cred run svc -- sh -c 'base64 <<< "$TOKEN"'` prints the
    secret in a form the scrubber cannot match. Coming through `cred run` does
    not make output safe to re-publish.
-3. **`cred add` writes the whole decrypted vault to a 0600 temp file in
-   `$TMPDIR` for the duration of the command** (two 200 000-iteration `openssl`
-   passes; ~0.4 s measured warm, longer under load) and removes it at exit. The
-   passphrase also travels via `openssl`'s environment (never argv). A sibling
-   same-user process polling that window could catch either. `cred unlock`
-   creates no temp file — it decrypts straight into the holder's stdin.
+3. **`cred add` holds the decrypted vault in the shell's memory, not a file.**
+   It decrypts straight into a variable, edits it there, and pipes it back into
+   `openssl`; only the re-encrypted vault is written. The passphrase still
+   travels via `openssl`'s environment (never argv), and a same-user process can
+   read that environment or attach a debugger while the command runs. The
+   window is smaller, not closed.
 4. **Allow-list checks only the first word.** `cred run github -- gh api repo …`
    is allowed; arguments are not screened. Keep the list tight.
-5. **Secrets shorter than 6 chars are not scrubbed.** They can leak into
-   command output.
+5. **Secrets shorter than 6 chars are not scrubbed.** `cred add` refuses them,
+   so this only applies to entries written by an older cred — replace those.
 6. **⚠️ Never click "Always Allow" on the passphrase dialog.** That one button
-   adds `security` to the item's trusted list, after which any process can read
-   the passphrase **silently, forever** — worse than the plaintext cache this
-   design replaced. `Allow` and `Deny` are per-read and are the only safe answers.
+   adds the asking application to the item's trusted list, after which it can
+   read the passphrase **silently, forever** — worse than the plaintext cache
+   this design replaced. `Allow` and `Deny` are per-read and are the only safe
+   answers. `cred acl` detects the state (exit 1) and `cred acl reset` clears it.
+   The check must walk the Keychain — `security` has no per-item ACL dump — so on
+   a large login keychain it can take minutes.
 7. **The approval dialog asks for your login password, not a fingerprint.**
    Biometric gating needs `kSecAccessControlUserPresence`, which only the
    Security API can set — the `security` CLI has no flag for it. So approving a
@@ -314,7 +360,10 @@ cred run aws -- aws sts get-caller-identity
 | `cred run` → `vault is LOCKED` | nothing remembered and no terminal: run `cred unlock` yourself, or `cred remember` once |
 | a dialog asks for the passphrase **text** | that is not cred — `cred` only asks for the vault passphrase on a TTY, during setup. Don't type it |
 | the approval dialog wants a password | that's your **login keychain password** (macOS), which authorizes the read — not your vault passphrase |
-| you clicked Always Allow | delete the item and run `cred remember` again: `security delete-generic-password -s cred-vault-passphrase -a cred` |
+| you clicked Always Allow | `cred acl` reports it (exit 1); `cred acl reset` clears it, asking for the vault passphrase |
+| `cred acl` exits 1 | an app can read the passphrase silently — run `cred acl reset` |
+| `cred acl` seems to hang | it is walking the whole Keychain; on a large one that takes minutes. Let it finish |
+| `cred acl reset` → `wrong passphrase` | nothing was deleted; run it again with the right passphrase |
 | `cred unlock` → `the holder did not come up` | wrong passphrase, or a stale build: `./bin/build-project.sh credentials` |
 | `cred run` → `cred-run binary not built` | `./bin/build-project.sh credentials` |
 | `cred run` → `profile has no 'allow =' line` | add `allow = …` to the profile |

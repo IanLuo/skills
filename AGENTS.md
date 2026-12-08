@@ -55,7 +55,7 @@ The `skills` repo has no separate integration suite: `tests/run.sh` is it, and `
 - Skill name = `^[a-z0-9-]+$`, no leading/trailing/double `-`, ≤64 chars; equals folder name.
 - `description` is the primary trigger — enumerate literal triggers + negative trigger there, not in the body.
 - One skill per folder: required `SKILL.md`; optional `scripts/`, `references/`, `assets/`. No README/CHANGELOG.
-- Validate before deploying (`validate.py` is the source of truth for the spec, pinned to `anthropics/skills` `5754626`). Audit quality with `audit.py`.
+- Validate before deploying (`validate.py` is the source of truth for the spec, pinned to `anthropics/skills` `c82f95b`). Audit quality with `audit.py`.
 - References resolve **against the skill's own dir** (the harness rule), never the skills root: use `references/x.md` for your own files, `../other-skill/references/x.md` for a sibling. The bare `other-skill/references/x.md` form is ambiguous and `audit.py` fails it.
 - Forward-test new skills with a fresh subagent (baseline-then-write: watch it fail without the skill first).
 - Each project under `src/` is a build unit with one output pair in the root flake (`packages.<project>` + `devShells.<project>`) — the flake owns every recipe. `./bin/build-project.sh` installs a project's binary into `skills/<project>/scripts/`. Those binaries are derived and gitignored — never edit them, and never restate a recipe outside `flake.nix`.
