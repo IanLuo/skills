@@ -111,6 +111,16 @@ def case_dev_review_design() -> None:
         fail("provisional", "review-task does not say provisional is never a signed receipt")
     if "specdoc.py" in review:
         fail("review_specdoc", "review-task still shells out to specdoc.py")
+    if "more than one active locked doc shares a `type=`" in review:
+        fail("split_type", "review-task still fails closed for every shared type=")
+    review_l = review.lower()
+    for needle in (
+        "all of them must be graded",
+        "bare logical name",
+        "explicit repo-relative",
+    ):
+        if needle not in review_l:
+            fail("split_docs", f"review-task missing {needle!r}")
     for needle in ("baseline", "viewport", "rendering environment", "base branch"):
         if needle not in design.lower():
             fail("design", f"missing {needle!r}")

@@ -19,9 +19,11 @@ Verify that the work matches its locked docs. Find problems; do not rewrite code
    `git show <base>:<path>`. Never open that path from the working tree.
    Load every active locked `type=spec` that is not `Superseded by:`, including
    `Recheck and resolution records`, and the pointed system-design, architecture, and
-   visual-design docs. Zero active specs → `not_run`. If more than one active locked
-   doc shares a `type=`, fail closed (`not_run`). Grade every active spec; the branch
-   under test never picks a subset.
+   visual-design docs. Zero active specs → `not_run`. Multiple active locked
+   `type=spec` docs are valid and all of them must be graded. Multiple active locked
+   docs sharing a pointed `type=` (`system-design`, `architecture`, `visual-design`)
+   fail closed (`not_run`) only when a pointer uses a bare logical name.
+   Explicit repo-relative file paths remain valid. The branch under test never picks a subset.
 3. Standalone. Do not treat the developer's plan, notes, or claimed runs as evidence.
    Re-run every command yourself. Hard refusals: no `--skip`, no `--assume-pass`, no
    "blocked twice then allow", and no author-reported exit codes.
