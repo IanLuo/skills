@@ -25,6 +25,3 @@ jobs:
 
       - name: Run test suite (includes upstream-conformance cross-check)
         run: bash tests/run.sh
-
-      - name: Check skill-man is in sync with upstream spec
-        run: bash skills/skill-man/scripts/sync-check.sh

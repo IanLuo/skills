@@ -24,8 +24,7 @@ column — each mode has something it must **not** do.
 | **validate** | "is this valid", "check the frontmatter", "about to deploy" | §2 `validate.py` | judge quality — that's evaluate |
 | **evaluate** | "is this skill any good", "audit/review this skill", "what's wrong with it" | §3 `audit.py` + [evaluation.md](references/evaluation.md), ranked by tier | edit anything |
 | **deploy** | "deploy", "ship to agents", "install" | §4 `deploy-skills.sh` | deploy a skill that failed validate |
-| **sync** | "are we behind upstream", "spec drift" | §5 `sync-check.sh` | re-pin without review |
-| **upstream update** | "what's new upstream", "new official skills" | §6 `update.sh` | auto-apply |
+| **upstream update** | "are we behind upstream", "spec drift", "what's new upstream", "new official skills" | §5 `update.sh` | auto-apply / re-pin without review |
 | **study** | "how do good skills do X", "inspiration" | [popular-skills.md](references/popular-skills.md) | copy a skill wholesale |
 
 Rules that cross modes:
@@ -128,17 +127,7 @@ so it discovers the new skill. `--doctor` reports dangling links (e.g. if the re
 moved) and real-dir divergence — run it after moving the repo or if an agent stops
 seeing a skill.
 
-## 5. Stay in sync with upstream
-
-```bash
-bash skills/skill-man/scripts/sync-check.sh   # are we behind anthropics/skills?
-```
-
-The spec is pinned to a commit of `anthropics/skills` (see `.upstream`). Run
-sync-check to detect drift; if behind, diff the upstream `quick_validate.py` against
-`validate.py`, update `SPEC_PINNED_REF` + `.upstream`, and re-run `tests/run.sh`.
-
-## 6. Upstream update — search the authorized source
+## 5. Upstream update — search the authorized source
 
 Run periodically to check what's new from the authorized source (`anthropics/skills`):
 

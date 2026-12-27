@@ -49,7 +49,7 @@ evaluating; fixes are `revise` mode. Close with the single highest-leverage fix.
 | # | Dimension | How to measure |
 |---|---|---|
 | D1 | **Single source of truth** | Each rule lives in exactly one place; scripts are referenced, not re-implemented; spec constants are not restated. Cross-check: does a spec change force edits in 2+ files? |
-| D2 | **Provenance** | `sync-check.sh` exits 0; `SPEC_REVIEWED` not stale against upstream. |
+| D2 | **Provenance** | `update.sh` exits 0; `SPEC_REVIEWED` not stale against upstream. |
 
 ## What this rubric deliberately does not measure
 

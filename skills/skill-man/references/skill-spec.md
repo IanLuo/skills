@@ -4,7 +4,7 @@ Canonical rules live at **https://agentskills.io/specification** (validator
 reference: `quick_validate.py` @ `anthropics/skills` commit `c82f95b`, synced
 2026-12). This file is a local cheatsheet of what `scripts/validate.py` enforces —
 re-sync against the canonical source before changing it (see
-`scripts/sync-check.sh`). The cheatsheet in [../SKILL.md](../SKILL.md) is the
+`scripts/update.sh`). The cheatsheet in [../SKILL.md](../SKILL.md) is the
 always-in-context summary.
 
 ## Anatomy

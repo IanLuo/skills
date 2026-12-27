@@ -32,8 +32,8 @@ bash tests/run.sh
 # Global agent instructions (global/AGENTS.md → every agent's global instruction file)
 ./bin/deploy-instructions.sh           # link; --list / --doctor / --dry-run / --force
 
-# Check upstream sync (are we behind anthropics/skills?)
-bash skills/skill-man/scripts/sync-check.sh
+# Check upstream (spec drift + new official skills)
+bash skills/skill-man/scripts/update.sh
 
 # Create a new skill
 bash skills/skill-man/scripts/new-skill.sh <name> [--resources scripts,references,assets]
