@@ -50,6 +50,17 @@ pointer changes` on a first lock). Each record is append-only and has:
 `owner_approval`. `not_found` never clears a claim. A later lock does not drop a record
 for a current claim.
 
+`Points to` records the SHA-256 of the pointed section only, exactly as written on the
+locked document. The section starts at its heading and runs through the text before the
+next heading of the same or higher level. No whitespace normalization. A logical name
+(`system-design`, `architecture`, `visual-design`) resolves to the single active locked
+doc of that `type=`. If several active docs share that type, the pointer must use an
+explicit repo-relative path.
+
+`double allowed` is `yes` or `no` for integration, otherwise `n/a`. Default is no.
+A double is usable only with a separate contract check that the double matches the real
+dependency.
+
 5. **KPIs & failure signal** — `show` — What "good" looks like in production, measured.
 6. **Non-functional requirements** — `ask` — Only the numbers this product cannot ignore, each quantified. Test each: "what happens if it is 10× worse?" If nothing changes, cut it. Each kept NFR is a claim block.
 7. **Assumptions & dependencies** — `show` — Each with the fact that would invalidate it.

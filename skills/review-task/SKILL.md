@@ -45,12 +45,15 @@ developer's commands. Pass and Reject are the test cases.
 
 Pointer gate, before running a claim: walk every locked spec version in base-branch
 history from that claim's baseline lock to the base-branch tip. Resolve each `Points to`
-on the tip, recompute the pointed section hash, and require a matching recheck record
-for every updated or removed pointer. A matching record has `claim_id`, `pointer_before`,
+on the tip. The pointed section starts at its heading and runs through the text before
+the next heading of the same or higher level. Recompute SHA-256 of that section exactly
+as written, with no normalization. Require a matching recheck record for every updated
+or removed pointer. A matching record has `claim_id`, `pointer_before`,
 `pointer_after`, `new_sha256`, `meaning_unchanged: yes`, and `owner_approval`.
 `not_found` never clears. If a pointer is stale, missing, ambiguous, or unresolvable,
 or a required record is absent, the claim is `not_run`. It cannot be `not_impacted`.
-Never clear a stale claim yourself.
+Never clear a stale claim yourself. Until a standalone verifier CLI exists, do this
+gate yourself from the base-branch files; a hash you cannot recompute is `not_run`.
 
 ### 2. Context
 
@@ -65,8 +68,10 @@ Run every row independently. Grade per `(claim_id, scope)`. Continue later tiers
 an earlier failure so every failure is reported. Tier order: cheap checks, then
 invariants, then E2E. UI is a required scope.
 Interim gate mode is `enforce` unless a base-branch policy file marks that
-`(claim_id, scope)` `observe`. If base-branch `verifier.toml` exists, follow its
-bindings and gate modes.
+`(claim_id, scope)` `observe`. If base-branch `verifier.toml` exists at the repo root,
+each entry names `claim_id`, `scope`, `oracle`, `command`, `tier`, and `gate`
+(`observe` or `enforce`), plus the backend or environment the check requires. A UI
+screenshot entry names the locked visual design that owns browser, fonts, and platform.
 
 Until a standalone verifier CLI exists, label every result **`provisional`**.
 Record, per check: claim id, scope, oracle, `double allowed` and contract-check
@@ -76,9 +81,11 @@ command, exit code, saved raw log path, and counterexample/diff path on `fail`.
 A `provisional` result is never a signed receipt, never a verifier `pass`, and never
 satisfies an automated merge gate.
 
-A required runnable scope cannot be replaced by review or manual. A double without a
-passing contract check is `not_run`. A UI screenshot in the wrong rendering environment
-is `not_run`.
+A required runnable scope cannot be replaced by review or manual. `double allowed`
+defaults to no for integration. If it is `no`, a mock does not satisfy the claim. If it
+is `yes`, a separate contract check must show the double matches the real dependency;
+without that check the claim is `not_run`. A UI screenshot in the wrong rendering
+environment is `not_run`.
 
 ### 4. Compare
 

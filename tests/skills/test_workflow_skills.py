@@ -19,6 +19,7 @@ SKILL_FILES = [
     "skills/task-agent/SKILL.md",
     "README.md",
     "AGENTS.md",
+    "skills/specs/references/regrill.md",
 ]
 
 
@@ -64,9 +65,17 @@ def case_specs() -> None:
         "build-artifact.py",
         "10×",
         "three non-goals",
+        "sha-256",
+        "double allowed",
     ):
         if needle not in blob:
             fail("specs", f"missing {needle!r}")
+    regrill = read("skills/specs/references/regrill.md").lower()
+    for needle in ("claim id", "replaced by", "recheck and resolution records"):
+        if needle not in regrill:
+            fail("regrill", f"regrill.md missing {needle!r}")
+    if "a **decision is one locked section**" in read("skills/specs/references/regrill.md"):
+        fail("regrill_v0", "regrill.md still treats every locked section as the only decision unit")
 
 
 def case_dev_review_design() -> None:
@@ -104,6 +113,10 @@ def case_dev_review_design() -> None:
         "observe",
         "enforce",
         "supersede",
+        "verifier.toml",
+        "double allowed",
+        "contract check",
+        "sha-256",
     ):
         if needle not in review.lower() and needle not in review:
             fail("review", f"missing {needle!r}")
