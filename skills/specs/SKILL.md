@@ -36,10 +36,15 @@ doc. A batch settles shared rungs once.
 ### 2. Ask the decisions
 
 Read the ladder. Tiers decide who answers. One annotate page, at most two rounds.
+Build it with `annotate` (`$ANNOTATE_SKILL_DIR/scripts/build-artifact.py`): anchored
+heading, `.answers` group, `data-rung`. Put the reason in `<details><summary>why</summary>`
+and anchor the paragraphs inside the fold, never the `<details>`.
 Each `ask` line is the plain question plus `➡️ <recommendation>`, ≤25 words. Reasoning
 folds under it. `Accept` takes every line. Ask the question, not the rung title.
 The contract (`upstream`, `referrers`) rides in the same round. Never paste the drafted
 doc for proofread. Facts are your job: dispatch `delegate` / Explore.
+R3, R8, and R9 carry a sketch in the fold: scope tree and primary flow, record shape,
+failure path. A fold with prose where the ladder asks for a sketch is incomplete.
 
 Each answer must clear [references/judging.md](references/judging.md). Every rung ends as
 a non-empty section or `N/A: <why>`.

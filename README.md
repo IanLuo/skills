@@ -27,10 +27,11 @@ init-context → specs → design-task → dev-task → review-task
 
 **Lock markers** freeze decisions so fresh agents don't re-litigate:
 - `<!-- specs:locked:<sha> <date> -->` on spec docs
-- `<!-- design:locked:<sha> <date> -->` on design-system.md
+- `<!-- design:locked:<sha> <date> type=visual-design -->` on design-system.md
 
-Consumer skills that grade a change load locked docs from the base-branch tip:
-`git grep -l '<!-- specs:locked:\|<!-- design:locked:' <base>`
+Consumer skills that grade a change load locked docs from the base-branch tip.
+List `.md` paths with `git grep -l '<!-- specs:locked:\|<!-- design:locked:' <base> -- '*.md'`,
+ignore fenced examples, and read each file with `git show <base>:<path>`.
 
 **review-task** closes the loop — ⚠️ gaps, 🔴 regressions, and 🟡 quality findings route
 back to the owning skill (specs, dev-task, or design-task) for follow-up. `dev-task`

@@ -13,9 +13,12 @@ Visual, product, or interface design whose decisions must survive across session
 ## Start
 
 1. Read `AGENTS.md` before editing.
-2. Load locked docs from the **base branch**, never from the working tree:
-   `git grep -l '<!-- specs:locked:' <base>`. If a needed upstream spec or architecture
-   doc is absent, flag it and ask before committing a direction.
+2. Load locked docs from the **base branch**, never from the working tree.
+   List `.md` paths with `git grep -l '<!-- specs:locked:' <base> -- '*.md'`.
+   Ignore a marker that appears only inside a fenced code block. Read each file with
+   `git show <base>:<path>`. Never open that path from the working tree.
+   If a needed upstream spec or architecture doc is absent, flag it and ask before
+   committing a direction.
 
 ## Work
 

@@ -11,8 +11,10 @@ metadata:
 ## Start
 
 1. Read `AGENTS.md` before editing.
-2. Load locked docs from the **base branch**, never from the working tree:
-   `git grep -l '<!-- specs:locked:\|<!-- design:locked:' <base>`.
+2. Load locked docs from the **base branch**, never from the working tree.
+   List `.md` paths with `git grep -l '<!-- specs:locked:\|<!-- design:locked:' <base> -- '*.md'`.
+   Ignore a marker that appears only inside a fenced code block. Read each file with
+   `git show <base>:<path>`. Never open that path from the working tree.
    If a visual design on the base branch has no `<!-- design:locked:` marker, flag
    "design not frozen; run design-task first."
 3. The locked spec is the decision record. Do not re-ask a settled claim. Ask only when

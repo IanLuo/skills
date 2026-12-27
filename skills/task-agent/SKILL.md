@@ -55,8 +55,9 @@ Two modes, both invoked by you in the main checkout:
    `<task>`). If `<wt>/TASK.md` is missing, stop and ask.
 2. **Sanity check.** Refuse if the worktree has uncommitted changes (worker still
    running): `git -C <wt> status --porcelain`. If dirty, say so and wait (or `--abort`).
-3. **Review.** Run `review-task` against the locked spec's claim ids named on the card —
-   the independent gate. Only a pass is worth integrating.
+3. **Review.** Run `review-task`. It loads every active locked spec on the base branch.
+   Claims named on the card are in scope. An untouched claim may be `not_impacted` with a
+   valid reason. Only a clean review is worth integrating.
 4. **Dispatch the merge on its own card.** The merge is a worker's task, not yours;
    your part is to decide the order and answer the gate. From main:
    ```bash

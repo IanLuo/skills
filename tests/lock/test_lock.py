@@ -47,6 +47,9 @@ N/A: none kept
 
 ## Security & compliance
 N/A: no secrets
+
+## Recheck and resolution records
+N/A: first lock, no pointer changes
 """
 
 LOCKED = (
@@ -170,6 +173,57 @@ def main() -> int:
         "--upstream", "none", "--referrers", "none", "--challenge-passed",
     )
     check("missing parent refuses", code != 0, err)
+    shutil.rmtree(repo)
+
+    repo, doc = new_repo()
+    before = doc.read_text()
+    code, _, err = run(
+        repo, DOC, "--type", "spec", "--force",
+        "--upstream", "no-such-doc.md", "--referrers", "none", "--challenge-passed",
+    )
+    check("missing upstream path refuses", code != 0 and "no-such-doc.md" in err, err)
+    check("missing upstream path leaves doc", doc.read_text() == before)
+    shutil.rmtree(repo)
+
+    repo, doc = new_repo()
+    code, _, err = run(
+        repo, DOC, "--type", "spec", "--force",
+        "--upstream", "none,specs/other.md", "--referrers", "none", "--challenge-passed",
+    )
+    check("none mixed with a path refuses", code != 0 and "none" in err, err)
+    shutil.rmtree(repo)
+
+    repo, doc = new_repo("<!-- design:locked:640b994 2026-09-28 -->\n\n" + BODY)
+    before = doc.read_text()
+    code, _, err = run(
+        repo, DOC, "--type", "spec",
+        "--upstream", "none", "--referrers", "none", "--challenge-passed",
+    )
+    check("foreign marker refuses without --force", code != 0 and "design:locked" in err, err)
+    check("foreign marker leaves doc", doc.read_text() == before)
+    shutil.rmtree(repo)
+
+    repo, doc = new_repo("<!-- design:locked:640b994 2026-09-28 -->\n\n" + BODY)
+    code, out, err = run(
+        repo, DOC, "--type", "spec", "--force",
+        "--upstream", "none", "--referrers", "none", "--challenge-passed",
+    )
+    text = doc.read_text()
+    check("--force replaces foreign marker", code == 0, out + err)
+    check("replaced doc has one lock marker", text.count(":locked:") == 1, text)
+    check("replaced doc drops design marker", "design:locked" not in text, text)
+    shutil.rmtree(repo)
+
+    repo, doc = new_repo(
+        BODY + "\n```\n<!-- specs:locked:aaaa111 2026-01-01 type=spec -->\n```\n"
+    )
+    code, out, err = run(
+        repo, DOC, "--type", "spec",
+        "--upstream", "none", "--referrers", "none", "--challenge-passed",
+    )
+    text = doc.read_text()
+    check("fenced example is not already locked", code == 0, out + err)
+    check("fenced example survives", "<!-- specs:locked:aaaa111 2026-01-01 type=spec -->" in text, text)
     shutil.rmtree(repo)
 
     print()

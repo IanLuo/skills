@@ -51,11 +51,74 @@ esac
 
 [ "$UPSTREAM_SET" -eq 1 ] || { echo "lock: --upstream is required; pass \"none\" to say there is genuinely none" >&2; exit 2; }
 [ "$REFERRERS_SET" -eq 1 ] || { echo "lock: --referrers is required; pass \"none\" to say there is genuinely none" >&2; exit 2; }
-[ -n "$UPSTREAM" ] || { echo "lock: --upstream was given no value" >&2; exit 2; }
-[ -n "$REFERRERS" ] || { echo "lock: --referrers was given no value" >&2; exit 2; }
 
-if grep -qE '^<!-- specs:locked:' "$DOC" && [ "$FORCE" -ne 1 ]; then
+DOC_DIR="$(dirname "$DOC")"
+
+contract_entries() {
+  printf '%s' "$1" | sed 's/|/,/g' | tr ',' '\n' |
+    sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -v '^$' || true
+}
+
+check_contract() {
+  local flag="$1" raw="$2" entries count entry
+  entries="$(contract_entries "$raw")"
+  if [ -z "$entries" ]; then
+    echo "lock: $flag was given no value; use \"$flag none\" to say there is none" >&2
+    return 1
+  fi
+  count="$(printf '%s\n' "$entries" | wc -l | tr -d ' ')"
+  while IFS= read -r entry; do
+    if [ "$entry" = none ]; then
+      if [ "$count" -gt 1 ]; then
+        echo "lock: $flag lists \"none\" beside other entries; \"none\" is the whole list" >&2
+        return 1
+      fi
+      continue
+    fi
+    if [ -e "$entry" ] || [ -e "$DOC_DIR/$entry" ]; then
+      continue
+    fi
+    echo "lock: $flag got \"$entry\", which names no doc that exists here" >&2
+    return 1
+  done <<< "$entries"
+}
+
+check_contract --upstream "$UPSTREAM" || exit 2
+check_contract --referrers "$REFERRERS" || exit 2
+
+MARKERS="$(python3 - "$DOC" <<'PY'
+import re, sys
+path = sys.argv[1]
+fence = None
+own = foreign = ""
+for i, line in enumerate(open(path, encoding="utf-8"), 1):
+    s = line.lstrip()
+    if fence is None and (s.startswith("```") or s.startswith("~~~")):
+        fence = s[0]
+        continue
+    if fence is not None:
+        if s.startswith(fence * 3):
+            fence = None
+        continue
+    if re.match(r"^<!-- specs:locked:[0-9a-f]+ [0-9-]+ type=", line):
+        own = line.rstrip("\n")
+    elif re.match(r"^<!-- [A-Za-z][A-Za-z0-9_-]*:locked:", line):
+        foreign = line.rstrip("\n")
+print(own)
+print(foreign)
+PY
+)"
+OWN_MARKER="$(printf '%s\n' "$MARKERS" | sed -n '1p')"
+FOREIGN_MARKER="$(printf '%s\n' "$MARKERS" | sed -n '2p')"
+
+if [ -n "$OWN_MARKER" ] && [ "$FORCE" -ne 1 ]; then
   echo "lock: $DOC is already locked; pass --force to rotate" >&2
+  exit 1
+fi
+if [ -n "$FOREIGN_MARKER" ] && [ "$FORCE" -ne 1 ]; then
+  echo "lock: $DOC carries a lock this script did not write:" >&2
+  echo "  $FOREIGN_MARKER" >&2
+  echo "lock: pass --force to replace it" >&2
   exit 1
 fi
 
@@ -82,22 +145,36 @@ BODY="$(mktemp)"
 trap 'rm -f "$BODY"' EXIT
 
 python3 - "$DOC" "$BODY" <<'PY'
-import sys
+import re, sys
 src, dst = sys.argv[1], sys.argv[2]
 lines = open(src, encoding="utf-8").read().splitlines()
-i = 0
-if lines and lines[0].startswith("<!-- specs:locked:"):
-    i = 1
-    if i < len(lines) and lines[i] == "":
-        i += 1
-if i < len(lines) and lines[i] == "## Link contract":
-    i += 1
-    while i < len(lines) and (lines[i].startswith("- **") or lines[i] == ""):
-        if lines[i] == "":
-            i += 1
-            break
-        i += 1
-open(dst, "w", encoding="utf-8").write("\n".join(lines[i:]).lstrip("\n") + ("\n" if lines[i:] else ""))
+out = []
+fence = None
+skip_contract = False
+marker = re.compile(r"^<!-- [A-Za-z][A-Za-z0-9_-]*:locked:")
+for line in lines:
+    s = line.lstrip()
+    if fence is None and (s.startswith("```") or s.startswith("~~~")):
+        fence = s[0]
+        out.append(line)
+        continue
+    if fence is not None:
+        out.append(line)
+        if s.startswith(fence * 3):
+            fence = None
+        continue
+    if marker.match(line):
+        continue
+    if line == "## Link contract":
+        skip_contract = True
+        continue
+    if skip_contract:
+        if line.startswith("- **") or line == "":
+            continue
+        skip_contract = False
+    out.append(line)
+text = "\n".join(out).lstrip("\n")
+open(dst, "w", encoding="utf-8").write(text + ("\n" if text else ""))
 PY
 
 {

@@ -13,33 +13,40 @@ Verify that the work matches its locked docs. Find problems; do not rewrite code
 ## Start
 
 1. Read `AGENTS.md` once.
-2. Load locked docs from the **base branch**, never from the working tree:
-   `git grep -l '<!-- specs:locked:\|<!-- design:locked:' <base>`.
+2. Load locked docs from the **base branch**, never from the working tree.
+   List `.md` paths with `git grep -l '<!-- specs:locked:\|<!-- design:locked:' <base> -- '*.md'`.
+   Ignore a marker that appears only inside a fenced code block. Read each file with
+   `git show <base>:<path>`. Never open that path from the working tree.
    Load every active locked `type=spec` that is not `Superseded by:`, including
    `Recheck and resolution records`, and the pointed system-design, architecture, and
-   visual-design docs. Zero active specs → `not_run`. Grade every active spec; the
-   branch under test never picks a subset. A copy on the branch under test does not
-   grade that change.
+   visual-design docs. Zero active specs → `not_run`. If more than one active locked
+   doc shares a `type=`, fail closed (`not_run`). Grade every active spec; the branch
+   under test never picks a subset.
 3. Standalone. Do not treat the developer's plan, notes, or claimed runs as evidence.
    Re-run every command yourself. Hard refusals: no `--skip`, no `--assume-pass`, no
-   author-reported exit codes.
+   "blocked twice then allow", and no author-reported exit codes.
+   Sync rule: never rewrite the spec to match code. A mismatch is a bug, or an intent
+   change that re-opens `specs` and supersedes the old claim id.
 
 ## Work
 
 ### 1. Matrix
 
-One row per current claim block:
+One row per current `(claim_id, scope)`:
 
-| claim id | what must be true | scope / oracle | how you check it | result |
-|---|---|---|---|---|
-| AC-3 | … | unit / assertion | `<command>` | … |
+| claim id | scope | what must be true | oracle | how you check it | result |
+|---|---|---|---|---|---|
+| AC-3 | unit | … | assertion | `<command>` | … |
 
 Write `how` from the claim's Rule, Pass, Reject, Verify, and Points to. Do not copy the
 developer's commands. Pass and Reject are the test cases.
 
-Pointer gate, before running a claim: resolve each `Points to` on the base branch,
-recompute the pointed section hash, and require a matching recheck record for every
-updated or removed pointer. If a pointer is stale, missing, ambiguous, or unresolvable,
+Pointer gate, before running a claim: walk every locked spec version in base-branch
+history from that claim's baseline lock to the base-branch tip. Resolve each `Points to`
+on the tip, recompute the pointed section hash, and require a matching recheck record
+for every updated or removed pointer. A matching record has `claim_id`, `pointer_before`,
+`pointer_after`, `new_sha256`, `meaning_unchanged: yes`, and `owner_approval`.
+`not_found` never clears. If a pointer is stale, missing, ambiguous, or unresolvable,
 or a required record is absent, the claim is `not_run`. It cannot be `not_impacted`.
 Never clear a stale claim yourself.
 
@@ -52,10 +59,20 @@ Never clear a stale claim yourself.
 
 ### 3. Execute
 
-Run every row independently. Record the verbatim command and the saved raw log.
+Run every row independently. Grade per `(claim_id, scope)`. Continue later tiers after
+an earlier failure so every failure is reported. Tier order: cheap checks, then
+invariants, then E2E. UI is a required scope.
+Interim gate mode is `enforce` unless a base-branch policy file marks that
+`(claim_id, scope)` `observe`. If base-branch `verifier.toml` exists, follow its
+bindings and gate modes.
+
 Until a standalone verifier CLI exists, label every result **`provisional`**.
-If base-branch `verifier.toml` exists, follow its bindings. Tier order: cheap checks,
-then invariants, then E2E. UI is a required scope.
+Record, per check: claim id, scope, oracle, `double allowed` and contract-check
+evidence if yes, base-branch tip SHA, merged commit SHA, pinned environment
+(`flake.lock` hash; plus browser, fonts, and platform for a UI screenshot), verbatim
+command, exit code, saved raw log path, and counterexample/diff path on `fail`.
+A `provisional` result is never a signed receipt, never a verifier `pass`, and never
+satisfies an automated merge gate.
 
 A required runnable scope cannot be replaced by review or manual. A double without a
 passing contract check is `not_run`. A UI screenshot in the wrong rendering environment
@@ -84,8 +101,11 @@ stays in review.
 - **❓ uncertain** — silent docs, or `not_run`
 
 Verdicts: `pass` | `fail` | `not_run` | `not_impacted`. `not_impacted` needs a reason
-tied to the merged diff and the claim's scope. `observe` is a gate mode, not a verdict.
-A stale pointer blocks a clean verdict even in `observe` mode.
+tied to the merged diff and the claim's scope. Per-claim rollup: `fail` if any required
+scope failed; else `not_run` if any required scope is `not_run`; else `not_impacted`
+only if every required scope is valid `not_impacted`; else `pass`.
+`observe` is a gate mode, not a verdict. An observed `fail` or `not_run` does not block
+a clean verdict. A stale pointer blocks a clean verdict even in `observe` mode.
 
 ## Done
 
@@ -95,7 +115,8 @@ A stale pointer blocks a clean verdict even in `observe` mode.
   regression → `dev-task`; quality → `dev-task`. Quality findings do not block a
   correctness verdict.
 
-Good evidence: verbatim command plus saved raw log at the merged `<sha>`, labeled
-`provisional`. Not evidence: "looks fine", a stale run, author-reported exit codes.
+Good evidence: verbatim command, exit code, and saved raw log at the merged `<sha>`,
+labeled `provisional`. Not evidence: "looks fine", a stale run, author-reported exit
+codes.
 
 This skill does not rewrite code, own style, or replace `/verify` or `/security-review`.

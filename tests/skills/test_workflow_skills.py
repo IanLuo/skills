@@ -50,7 +50,21 @@ def case_specs() -> None:
     if "**Claim blocks**" not in ladder:
         fail("r4", "rung 4 is not Claim blocks")
     blob = (skill + ladder).lower()
-    for needle in ("fresh-context", "no human proofread", "rule", "pass", "reject"):
+    for needle in (
+        "fresh-context",
+        "no human proofread",
+        "rule",
+        "pass",
+        "reject",
+        "recheck and resolution records",
+        "claim_id",
+        "owner_approval",
+        "replaced by",
+        "superseded by",
+        "build-artifact.py",
+        "10×",
+        "three non-goals",
+    ):
         if needle not in blob:
             fail("specs", f"missing {needle!r}")
 
@@ -61,14 +75,53 @@ def case_dev_review_design() -> None:
     design = read("skills/design-task/SKILL.md")
     if "claim id" not in dev.lower() or "base branch" not in dev.lower():
         fail("dev", "dev-task must key by claim id and read the base branch")
-    for needle in ("claim block", "base branch", "working tree", "not_run", "provisional", "--skip", "--assume-pass"):
+    for rel, text in (
+        ("dev-task", dev),
+        ("review-task", review),
+        ("design-task", design),
+        ("README.md", read("README.md")),
+    ):
+        if "git show" not in text:
+            fail("git_show", f"{rel} does not instruct git show <base>:<path>")
+        if ".md" not in text:
+            fail("md_only", f"{rel} does not restrict locked-doc lookup to .md files")
+    for needle in (
+        "claim block",
+        "base branch",
+        "working tree",
+        "not_run",
+        "provisional",
+        "--skip",
+        "--assume-pass",
+        "blocked twice then allow",
+        "claim_id",
+        "pointer_before",
+        "pointer_after",
+        "new_sha256",
+        "meaning_unchanged",
+        "owner_approval",
+        "not_found",
+        "observe",
+        "enforce",
+        "supersede",
+    ):
         if needle not in review.lower() and needle not in review:
             fail("review", f"missing {needle!r}")
+    if "never a signed" not in review.lower() and "never a signed receipt" not in review.lower():
+        fail("provisional", "review-task does not say provisional is never a signed receipt")
     if "specdoc.py" in review:
         fail("review_specdoc", "review-task still shells out to specdoc.py")
     for needle in ("baseline", "viewport", "rendering environment", "base branch"):
         if needle not in design.lower():
             fail("design", f"missing {needle!r}")
+    readme = read("README.md")
+    if "type=visual-design" not in readme:
+        fail("readme_design", "README design lock marker missing type=visual-design")
+    task = read("skills/task-agent/SKILL.md")
+    if "all active locked specs" not in task.lower() and "every active locked" not in task.lower():
+        fail("task_agent", "task-agent does not tell review-task to load all active locked specs")
+    if "not_impacted" not in task:
+        fail("task_agent_ni", "task-agent does not allow not_impacted for untouched claims")
 
 
 def main() -> int:
