@@ -17,6 +17,10 @@
 # use. A section counts as complete when it holds at least one non-blank line; an
 # explicit `N/A: <why>` is a complete section by design — absence is the only gap.
 #
+# For --type spec, after the ladder sections are present, specdoc.py checks
+# claim blocks, coverage, pointed-section SHA-256, and Recheck and resolution
+# records. Those rules live in specdoc.py, not in a second section list here.
+#
 # This is what replaces asking the user to proofread the drafted doc: the human
 # signs the decisions, the script signs the document.
 #
@@ -96,8 +100,8 @@ awk -v mode="$MODE" '
     }
     next
   }
-  /^#/ {
-    h = $0; sub(/^#+[ \t]*/, "", h); sub(/[ \t]+$/, "", h)
+  /^##[ \t]/ {
+    h = $0; sub(/^##[ \t]*/, "", h); sub(/[ \t]+$/, "", h)
     if (h ~ /^R[0-9]+ /) h = substr(h, index(h, " ") + 1)
     cur = 0
     for (i = 1; i <= nt; i++) if (h == title[i]) { cur = i; found[i] = 1 }
@@ -118,4 +122,11 @@ awk -v mode="$MODE" '
     printf "%s: %d sections required, %d gap(s)\n", (bad ? "INCOMPLETE" : "OK"), nt, bad
     exit (bad ? 1 : 0)
   }
-' "$@"
+' "$@" || status=$?
+status=${status:-0}
+
+if [ "$LIST" -eq 0 ] && [ "$TYPE" = spec ] && [ "$status" -eq 0 ]; then
+  python3 "$SELF_DIR/specdoc.py" check "$DOC" --root "$(pwd -P)"
+  exit $?
+fi
+exit "$status"

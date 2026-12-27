@@ -12,6 +12,8 @@
 #                lock marker this script did not write. Without it, either is a
 #                refusal.
 #   --date       override today's date (deterministic tests).
+#   --challenge-passed  required for --type spec: the fresh-context lock-time
+#                challenge ran and every finding is resolved.
 #
 # Both contract flags are required, and "none" is how a doc says it has none: an
 # omitted flag is not an answer, and rendering one as "none" made a contract
@@ -36,6 +38,8 @@
 
 set -euo pipefail
 
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+
 DOC=""
 TYPE=""
 UPSTREAM=""
@@ -44,6 +48,7 @@ UPSTREAM_SET=0
 REFERRERS_SET=0
 FORCE=0
 DATE=""
+CHALLENGE=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -52,7 +57,8 @@ while [ $# -gt 0 ]; do
     --referrers)  shift; REFERRERS="${1:-}"; REFERRERS_SET=1; shift ;;
     --force)      FORCE=1; shift ;;
     --date)       shift; DATE="${1:-}"; shift ;;
-    -h|--help)    printf 'Usage: lock.sh <doc> --type <spec|system-design|architecture> --upstream <docs> --referrers <docs> [--force] [--date YYYY-MM-DD]\n'; exit 0 ;;
+    --challenge-passed) CHALLENGE=1; shift ;;
+    -h|--help)    printf 'Usage: lock.sh <doc> --type <spec|system-design|architecture> --upstream <docs> --referrers <docs> [--force] [--date YYYY-MM-DD] [--challenge-passed]\n'; exit 0 ;;
     -*)           printf 'lock: unknown option: %s\n' "$1" >&2; exit 2 ;;
     *)
       if [ -z "$DOC" ]; then DOC="$1"
@@ -176,6 +182,19 @@ if [ -n "$FOREIGN" ] && [ "$FORCE" -ne 1 ]; then
   printf '  %s\n' "$FOREIGN" >&2
   printf 'lock: pass --force to replace it\n' >&2
   exit 1
+fi
+
+if [ "$TYPE" = spec ]; then
+  if [ "$CHALLENGE" -ne 1 ]; then
+    printf 'lock: --challenge-passed is required for --type spec; a fresh-context agent must run the lock-time challenge first\n' >&2
+    exit 1
+  fi
+  if [ -f "$DOC" ]; then
+    if ! bash "$SELF_DIR/check.sh" "$DOC" --type spec; then
+      printf 'lock: %s failed check.sh; refusing to lock\n' "$DOC" >&2
+      exit 1
+    fi
+  fi
 fi
 
 SHA="$(git rev-parse --short HEAD 2>/dev/null || true)"

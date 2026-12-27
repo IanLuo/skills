@@ -38,7 +38,7 @@ Two modes, both invoked by you in the main checkout:
    Follow the house doc format (`../skill-man/references/doc-format.md`): bullets, no
    padding, explicit N/A:
    - **Goal** — one line, the deliverable
-   - **Acceptance criteria** — testable bullets; this is the review gate
+   - **Claim ids** — current claim blocks this task must satisfy; this is the review gate
    - **Owned files** — exactly which files the worker may touch; everything else read-only
    - **Constraints** — don't touch shared files, don't touch the main checkout
 3. **Spawn the worker** into the worktree via herdr (agent-agnostic):
@@ -55,8 +55,8 @@ Two modes, both invoked by you in the main checkout:
    `<task>`). If `<wt>/TASK.md` is missing, stop and ask.
 2. **Sanity check.** Refuse if the worktree has uncommitted changes (worker still
    running): `git -C <wt> status --porcelain`. If dirty, say so and wait (or `--abort`).
-3. **Review.** Run `review-task` against the card's ACs — the independent gate. Only
-   a pass is worth integrating.
+3. **Review.** Run `review-task` against the locked spec's claim ids named on the card —
+   the independent gate. Only a pass is worth integrating.
 4. **Dispatch the merge on its own card.** The merge is a worker's task, not yours;
    your part is to decide the order and answer the gate. From main:
    ```bash

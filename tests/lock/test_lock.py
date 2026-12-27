@@ -36,22 +36,22 @@ import subprocess
 import sys
 import tempfile
 
-SCRIPT = pathlib.Path(__file__).resolve().parents[2] / "skills/specs/scripts/lock.sh"
+HERE = pathlib.Path(__file__).resolve().parent
+SCRIPT = HERE.parents[1] / "skills/specs/scripts/lock.sh"
+sys.path.insert(0, str(HERE.parents[0] / "specs"))
+from fixtures import spec_doc  # noqa: E402
 
 PASS, FAILS = 0, []
 DOC = "specs/thing.md"
 
 # The shape lock.sh writes: marker, blank, contract, blank, body.
-LOCKED = """<!-- specs:locked:abc1234 2026-01-01 type=spec -->
-
-## Link contract
-- **upstream** (this doc relies on): none
-- **referrers** (must cite this when they change): specs/other.md
-
-# Thing
-
-The body.
-"""
+LOCKED = (
+    "<!-- specs:locked:abc1234 2026-01-01 type=spec -->\n\n"
+    "## Link contract\n"
+    "- **upstream** (this doc relies on): none\n"
+    "- **referrers** (must cite this when they change): specs/other.md\n\n"
+    + spec_doc()
+)
 
 # The contract line a locked doc records. A doc carrying someone else's marker
 # has none, so those cases assert the marker survived instead.
@@ -101,6 +101,11 @@ def listing(path):
 def run(repo, *args, bash_bin="bash"):
     """Run lock.sh with the throwaway repo as cwd, as the specs skill does."""
     e = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+    args = list(args)
+    if "--type" in args:
+        i = args.index("--type")
+        if i + 1 < len(args) and args[i + 1] == "spec" and "--challenge-passed" not in args:
+            args.append("--challenge-passed")
     p = subprocess.run([bash_bin, str(SCRIPT), *args], cwd=repo,
                        capture_output=True, text=True, env=e)
     return p.returncode, p.stdout + p.stderr, p.stderr
@@ -174,7 +179,7 @@ def main():
           "- **upstream** (this doc relies on): none" in text, text)
     check("it keeps the referrers it was given",
           "- **referrers** (must cite this when they change): specs/other.md" in text, text)
-    check("the body survives the rotation", "# Thing" in text and "The body." in text, text)
+    check("the body survives the rotation", "### AC-3:" in text and "## Claim blocks" in text, text)
     shutil.rmtree(repo)
 
     # 6 — `none` is still how a doc says it has no upstream: an explicit none
@@ -239,7 +244,7 @@ def main():
     # 12 — and --force is the documented way past it, so the refusal is not a
     #      blanket refusal of a doc that carries someone else's marker.
     repo, doc5 = new_repo()
-    doc5.write_text(DESIGN_LOCKED)
+    doc5.write_text(DESIGN_LOCKED + "\n" + spec_doc())
     code, out, _ = run(repo, DOC, "--type", "spec", "--force",
                        "--upstream", "none", "--referrers", "none")
     head = git(repo, "rev-parse", "--short", "HEAD")
@@ -325,20 +330,20 @@ def main():
     #      the refusal above, so a doc it was told to replace must not end up
     #      carrying both locks.
     repo, doc6 = new_repo()
-    doc6.write_text(DESIGN_LOCKED)
+    doc6.write_text(DESIGN_LOCKED + "\n" + spec_doc())
     code, out, _ = run(repo, DOC, "--type", "spec", "--force",
                        "--upstream", "none", "--referrers", "none")
     text = doc6.read_text()
     check("--force over a foreign marker succeeds", code == 0, f"exit {code}: {out}")
     check("and the doc carries one marker", text.count(":locked:") == 1, text)
     check("and no trace of the lock it replaced", "design:locked" not in text, text)
-    check("and the body survives", "# Design" in text, text)
+    check("and the body survives", "## Claim blocks" in text, text)
     shutil.rmtree(repo)
 
     # 18 — a foreign marker below line 1: detection finds it anywhere, so
     #      --force must strip that detected marker, not only a marker on line 1.
     repo, doc7 = new_repo()
-    doc7.write_text("# Title\n\n<!-- design:locked:640b994 2026-09-28 -->\n\n# Design\n\nThe body.\n")
+    doc7.write_text("# Title\n\n<!-- design:locked:640b994 2026-09-28 -->\n\n" + spec_doc())
     code, out, _ = run(repo, DOC, "--type", "spec", "--force",
                        "--upstream", "none", "--referrers", "none")
     text = doc7.read_text()
@@ -346,7 +351,7 @@ def main():
     check("and the doc carries one marker", text.count(":locked:") == 1, text)
     check("and no trace of the lock it replaced", "design:locked" not in text, text)
     check("and the title and body survive",
-          "# Title" in text and "# Design" in text and "The body." in text, text)
+          "# Title" in text and "## Claim blocks" in text, text)
     shutil.rmtree(repo)
 
     # 19 — a fenced example that merely quotes the shape is prose, not a lock:
@@ -355,8 +360,8 @@ def main():
     doc8.write_text(
         "# Title\n\n"
         "<!-- design:locked:640b994 2026-09-28 -->\n\n"
-        "# Design\n\n"
-        "A lock marker looks like this:\n\n"
+        + spec_doc()
+        + "\nA lock marker looks like this:\n\n"
         "```\n"
         "<!-- design:locked:aaaa111 2026-01-01 -->\n"
         "```\n"
@@ -374,8 +379,8 @@ def main():
     #      prose, not a lock: --force must not strip the quoted line.
     repo, doc9 = new_repo()
     doc9.write_text(
-        "# Title\n\n"
-        "A lock marker looks like this:\n\n"
+        spec_doc()
+        + "\nA lock marker looks like this:\n\n"
         "```\n"
         "<!-- design:locked:aaaa111 2026-01-01 -->\n"
         "```\n"
@@ -393,8 +398,8 @@ def main():
     #      lock, and --force must not strip it.
     repo, doc10 = new_repo()
     doc10.write_text(
-        "# Title\n\n"
-        "A lock marker looks like this:\n\n"
+        spec_doc()
+        + "\nA lock marker looks like this:\n\n"
         "~~~\n"
         "<!-- design:locked:aaaa111 2026-01-01 -->\n"
         "~~~\n"
@@ -413,8 +418,8 @@ def main():
     doc11.write_text(
         "# Title\n\n"
         "<!-- design:locked:640b994 2026-09-28 -->\n\n"
-        "# Design\n\n"
-        "A lock marker looks like this:\n\n"
+        + spec_doc()
+        + "\nA lock marker looks like this:\n\n"
         "~~~\n"
         "<!-- design:locked:aaaa111 2026-01-01 -->\n"
         "~~~\n"
@@ -433,8 +438,8 @@ def main():
     #      content, and a marker quoted after it is still fenced prose.
     repo, doc12 = new_repo()
     doc12.write_text(
-        "# Title\n\n"
-        "```\n"
+        spec_doc()
+        + "\n```\n"
         "~~~\n"
         "<!-- design:locked:aaaa111 2026-01-01 -->\n"
         "```\n"
@@ -445,6 +450,21 @@ def main():
     check("a mixed fence leaves the quote fenced", code == 0, f"exit {code}: {out}")
     check("and the mixed-fenced quote survives", "<!-- design:locked:aaaa111 2026-01-01 -->" in text, text)
     check("and exactly one spec marker is written", text.count("specs:locked:") == 1, text)
+    shutil.rmtree(repo)
+
+    # 24 — spec lock without the fresh-context challenge flag is refused.
+    repo, doc = new_repo()
+    before_sha, before_files = digest(doc), listing(doc)
+    e = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+    p = subprocess.run(
+        ["bash", str(SCRIPT), DOC, "--type", "spec", "--force",
+         "--upstream", "none", "--referrers", "specs/other.md"],
+        cwd=repo, capture_output=True, text=True, env=e,
+    )
+    check("spec lock without --challenge-passed refuses", p.returncode != 0, p.stdout + p.stderr)
+    check("and names the challenge flag", "--challenge-passed" in p.stderr, p.stderr)
+    check("and leaves the doc byte-identical", digest(doc) == before_sha, "rewritten")
+    check("and leaves nothing beside the doc", listing(doc) == before_files, listing(doc))
     shutil.rmtree(repo)
 
     print()

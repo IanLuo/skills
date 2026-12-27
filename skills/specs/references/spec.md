@@ -16,7 +16,7 @@ Every rung carries a tier. The tier decides the cost, not the dependency graph.
 | `infer` | the agent fills it; recorded, not discussed | nothing |
 
 Budget: **≤ 6 `ask` rungs, one round, at most one follow-up round.** A spec that needs more is
-too big — split it. Five of the eleven rungs below are `ask`; the other six are drafted.
+too big — split it. Five of the ten rungs below are `ask`; the other five are drafted.
 
 ## Rungs
 
@@ -33,9 +33,11 @@ words to ask in — ask the question, not the title.
    keeps it out? At least three non-goals. Then the one path a user takes, step by step, that a
    fresh agent could follow without asking. Two primary flows means two products — make the user
    pick. *Fold carries:* the scope as a tree, and the primary flow as a numbered path.
-4. **Acceptance criteria** — `show` — 3–8 testable bullets per outcome, checkable by someone who
-   did not write it. Gherkin where behaviour is stateful. Name the smallest input that should
-   succeed and the smallest that must be rejected.
+4. **Claim blocks** — `show` — One structured block per requirement and per kept NFR. Each
+   block is the one place that requirement is written: Rule, Pass, Reject, Verify, Points to,
+   From, Status. Follow [claims.md](claims.md) for the block shape, the prose writing guide,
+   coverage, pointed-section hashes, and `Recheck and resolution records`. The claim blocks
+   replace both acceptance criteria and a separate verification plan.
 5. **KPIs & failure signal** — `show` — What "good" looks like in production, measured; plus the
    one metric that says the whole bet was wrong. If neither can be named, the outcome is not
    load-bearing yet.
@@ -55,9 +57,10 @@ words to ask in — ask the question, not the title.
 10. **Security & compliance** — `show` — Secrets redaction, destructive-action confirmation,
     provenance, and the legal obligations that actually apply. If none apply, write
     `N/A: <why>` — never invent a compliance section.
-11. **Verification plan** — `show` — For each acceptance criterion and each kept NFR: how it is
-    proven — automated test, manual check, code review, observability metric. Traceable: every
-    requirement maps to a case. This is the bridge to review-task.
+
+The locked spec also carries a **Recheck and resolution records** section. It is not a
+ladder rung: `check.sh` still reads only this ladder for required titles, and `specdoc.py`
+requires the records section. First lock may write `N/A: first lock, no pointer changes`.
 
 ## Dependency notes — a re-check list, not a queue
 
@@ -68,10 +71,9 @@ only when an answer moves — re-check the rungs below the one that moved.
 | rung | re-check when this moves |
 |---|---|
 | R2 outcome, R3 scope | R1 problem |
-| R4 acceptance, R5 KPIs, R6 NFRs | R2 outcome, R3 scope |
-| R8 data, R10 security | R3 scope, R4 acceptance |
+| R4 claim blocks, R5 KPIs, R6 NFRs | R2 outcome, R3 scope |
+| R8 data, R10 security | R3 scope, R4 claim blocks |
 | R9 rollback | R3 scope, R8 data |
-| R11 verification | R4 acceptance, R6 NFRs |
 
 Facts are your job: before a rung that needs the environment (existing code, data, behaviour),
 dispatch a sub-agent (`delegate` / Explore) — never ask the user to recite their repo.
@@ -106,14 +108,13 @@ auditor asks where a section comes from:
 | R1 problem & who breaks | 1.1 purpose, 1.2 scope |
 | R2 non-negotiable outcome | 1.3 product overview |
 | R3 scope in/out + flow | 1.2 scope, 3.1 external interfaces, 3.2 functions |
-| R4 acceptance criteria | 3.2 functions, §9.5 *verifiable* |
+| R4 claim blocks | 3.2 functions, §9.5 *verifiable*, 4 verification, 5.3 traceability |
 | R5 KPIs & failure signal | **none** — the standard stops at release |
 | R6 NFRs | 3.3 usability, 3.4 performance, 3.7 system attributes |
 | R7 assumptions & dependencies | 5.1 assumptions and dependencies |
 | R8 data requirements | 3.5 logical database |
 | R9 rollback & recovery | 3.7 reliability — partial |
 | R10 security & compliance | 3.6 design constraints, 3.7 attributes |
-| R11 verification plan | 4 verification, 5.3 traceability |
 
 Two rungs have no home in the standard, and both are deliberate: R5 measures the product *after*
 release, and the link contract is §2 references. That is why R5 gets called optional — it is not;

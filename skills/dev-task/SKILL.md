@@ -11,15 +11,15 @@ metadata:
 ## Start
 
 1. Read `AGENTS.md` before editing.
-2. Find locked docs on disk:
-   `grep -rl --include='*.md' '<!-- specs:locked:\|<!-- design:locked:' .`
-   Read the exit code, not the silence: 0 = docs listed below; 1 = nothing matched (BSD
-   grep is also silent for a path that doesn't exist, so confirm you're at the repo root);
-   2 = the command failed (bad pattern or unreadable dir) — fix it. Only then conclude
-   "no locked docs". If `design-system.md` exists, check its first line for
-   `<!-- design:locked:` — if absent, flag "design not frozen; run design-task first."
+2. Load locked docs from the **base-branch tip**, never from the working tree:
+   `git grep -l '<!-- specs:locked:\|<!-- design:locked:' <base>`.
+   Read the exit code, not the silence: 0 = docs listed below; 1 = nothing matched;
+   2 = the command failed — fix it. Only then conclude "no locked docs". If a visual
+   design exists on the base branch, check it for `<!-- design:locked:` — if absent,
+   flag "design not frozen; run design-task first." A copy of a locked doc on this
+   branch does not settle the decisions this change is judged by.
 3. **The locked spec is the decision record. Never ask a question it already answers.**
-   Scope, outcome, acceptance criteria, NFRs and non-goals are settled — read them as the
+   Scope, outcome, claim blocks, NFRs and non-goals are settled — read them as the
    answer. Ask only when one of these holds:
    - no locked spec covers the request,
    - the spec is silent on a decision you must make, or
@@ -27,26 +27,26 @@ metadata:
    In the first two cases, state the smallest reversible assumption, put it in the plan,
    and proceed. Ask the user only when the assumption is hard to undo.
 4. **Scope from the spec, not from a question.** Take the deliverable the request names.
-   If it names none, take the smallest slice that completes at least one acceptance
-   criterion end to end, say so in the plan, and continue.
+   If it names none, take the smallest slice that completes at least one current claim
+   id end to end, say so in the plan, and continue.
 
 ## Plan
 
 Write the plan before the first code edit. It is a coverage table of the locked spec, not
 a feature list:
 
-| spec id | what changes | files | proof |
+| claim id | what changes | files | proof |
 |---|---|---|---|
-| AC1 | … | … | `<command>` or inspection |
-| NFR2 | … | … | … |
+| AC-3 | … | … | `<command>` or inspection |
+| NFR-1 | … | … | … |
 
-- One row per acceptance criterion and per kept NFR. A rung marked `N/A:` in the spec gets
-  a row saying so, or no row — never a silent omission.
+- One row per current claim block. Kept NFRs are claim blocks. A rung marked `N/A:` in
+  the spec gets a row saying so, or no row — never a silent omission.
 - Show the table, then work it. No approval round: the spec settled the decisions, so the
   plan is a reading of it. The user stops you if the reading is wrong.
-- An acceptance criterion that cannot be implemented as written is a spec problem: mark
-  the row `blocked`, name the reason, and route it to `specs`. Do not substitute a
-  different requirement and carry on.
+- A claim that cannot be implemented as written is a spec problem: mark the row
+  `blocked`, name the reason, and route it to `specs`. Do not substitute a different
+  requirement and carry on.
 - Re-plan when a row uncovers a dependency you did not see. Update the table; do not reopen
   the spec.
 
@@ -103,7 +103,7 @@ Not evidence: "Looks right." "I inspected the code." "Should work."
 
 - **The plan is the gate.** Walk the table. Every row has either fresh evidence from its
   own `proof` column, or a stated `blocked` reason. An uncovered row is a failure, not an
-  omission — say "AC4 not implemented" rather than not mentioning it.
+  omission — say "AC-3 not implemented" rather than not mentioning it.
 - A dev task is verified only when fresh command output, CI status, or equivalent
   executable check supports the claim.
 - Passing verification is not the whole gate: re-read your own diff against

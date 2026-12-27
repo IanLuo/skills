@@ -15,7 +15,9 @@ until the user re-opens one with this skill.
 The document is written for the **next agent**. The user is asked only for the decisions an
 agent cannot recover from the repo — a handful, in plain words, each with a recommended answer.
 Everything else is drafted, and a script checks the document. That split is the whole design:
-the user signs the decisions, the machine signs the document, nobody proofreads prose.
+the user signs the decisions, the machine signs the document. "Nobody proofreads prose"
+means **no human proofread**: a fresh-context agent runs the lock-time challenge, and only
+that challenge's findings go to the owner.
 
 Three doc types, one skill. Pick or infer the type:
 
@@ -38,7 +40,7 @@ or after the lock.
 ### 1. Pick or infer the type
 
 Explicit `--type` arg, or infer from the request: "requirements/scope/acceptance/NFR/
-assumptions/data/rollback/security" → `spec`, "components/interfaces/data" → `system-design`,
+assumptions/data/rollback/security/claim blocks" → `spec`, "components/interfaces/data" → `system-design`,
 "structure/layers/repo tree" → architecture. Confirm the inferred type with the user before
 starting.
 
@@ -106,8 +108,9 @@ paragraphs *inside* the fold, never the `<details>`: the builder refuses a conta
   plus fold — so the veto is one click each. Fill `infer` silently.
 - **The second round exists only for rungs an answer moved** — the ladder's re-check notes. It is
   usually empty. Re-asking a settled rung is the failure this shape exists to prevent.
-- **Never paste the drafted doc for proofread.** It is written for the next agent; `check.sh` in
-  step 3 verifies it. When the user does want to read it, show one section, not the file.
+- **Never paste the drafted doc for proofread.** No human proofread. It is written for the next
+  agent; `check.sh` in step 3 verifies structure, claim blocks, coverage, and pointed-section
+  hashes. When the user does want to read it, show one section, not the file.
 - **Facts are your job, never the user's.** Before a rung that needs the environment — existing
   code, data, behaviour — dispatch a sub-agent (`delegate` / Explore); never ask the user to recite
   their repo. An unresolved fact blocks only the rungs downstream of it; ask the rest now.
@@ -130,7 +133,9 @@ Every rung ends as a non-empty section or an explicit `N/A: <why>`.
 
 Write the doc to the house format — every rung's canonical title as a `## ` header, bullets only,
 `N/A:` over absence ([../skill-man/references/doc-format.md](../skill-man/references/doc-format.md)).
-Then check it mechanically instead of asking the user to read it:
+For `--type spec`, rung 4 is claim blocks: read [references/claims.md](references/claims.md) and
+write one block per requirement, plus a `Recheck and resolution records` section. Then check it
+mechanically instead of asking the user to read it:
 
 ```bash
 S="${SPECS_SKILL_DIR:-$HOME/.pi/agent/skills/specs}"   # this skill's folder, not the project's
@@ -139,17 +144,27 @@ bash "$S/scripts/check.sh" <doc> --type <spec|system-design|architecture>
 
 It reads the ladder — the only definition of required sections — and prints `MISSING` or `EMPTY`
 per gap: exit `0` complete, `1` names the gaps, `2` usage or read error (including a ladder parsing
-to no rungs — a broken registry, never a complete doc). `--list` prints the sections.
+to no rungs — a broken registry, never a complete doc). `--list` prints the sections. For
+`--type spec` it then runs `scripts/specdoc.py check` for claim blocks, coverage, pointed-section
+SHA-256, and recheck records (`scripts/specdoc.py`).
 
-### 4. Lock
+### 4. Lock-time challenge, then lock
 
-The contract was settled by the round's `Accept`, so nothing is asked here. When `check.sh` passes,
-run:
+Before lock, a **fresh-context agent**, separate from the agent that wrote the spec, runs the
+lock-time challenge in [references/claims.md](references/claims.md). Findings go to the owner.
+An unresolved finding blocks the lock. This is not a human proofread.
+
+The contract was settled by the round's `Accept`, so nothing is asked here. When `check.sh` passes
+and the challenge is resolved, run:
 
 ```bash
 bash "$S/scripts/lock.sh" <doc> --type <t> \
-    --upstream <comma docs> --referrers <comma docs> [--force]
+    --upstream <comma docs> --referrers <comma docs> [--force] \
+    [--challenge-passed]
 ```
+
+`--challenge-passed` is required for `--type spec`. `lock.sh` re-runs `check.sh` and refuses
+an incomplete spec, an open claim, a coverage gap, or a pointed-section hash mismatch.
 
 `--force` rotates an existing lock to the current sha + date, and replaces a lock marker this
 script did not write — another regime's (`design:locked:`), or its own shape without the `type=` it
@@ -163,8 +178,8 @@ permission to lock — the user's `Accept` was the permission, and a second turn
 ### 5. Hand off
 
 Tell the user: the doc is locked at `<sha>`. `review-task` is the skill to check later ("did the
-code do what this locked doc asked?"). Consumer skills discover this doc by grepping
-`<!-- specs:locked:` on disk.
+code do what this locked doc asked?"). Consumer skills load locked docs from the **base branch**,
+not from the working tree of the change under test.
 
 ## Rules
 
@@ -179,7 +194,8 @@ code do what this locked doc asked?"). Consumer skills discover this doc by grep
 - **One page, at most two rounds.** The tier, not the dependency graph, decides what is asked.
   Rungs that need no user input are drafted, never interviewed.
 - **The user signs decisions; the script signs the document.** `check.sh` is the completeness
-  gate. Never ask a human to proofread the doc for coverage.
+  gate. Never ask a human to proofread the doc for coverage. The lock-time challenge is the
+  fresh-context agent check; "nobody proofreads prose" means no human proofread.
 - **Plain words in the question, canonical titles in the doc.** Controlled English, one idea per
   line; the diagram, when the decision is relational, folds under it.
 - **Facts are your job.** Dispatch `delegate`/Explore for anything lookup-able; never ask the user
