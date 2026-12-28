@@ -18,8 +18,9 @@ right?".
   so and stop. A re-grill with no evidence invents doubt, which is worse than silence.
 - **Chain on disk.** The doc's upstream and referrers must still exist. A contract that
   moved invalidates the comparison, and `lock.sh` will refuse the rotation anyway.
-- **Already recorded.** If `## Session corrections` already carries this session's
-  findings, stop — nothing new to ask.
+- **Already recorded.** For `--type spec`, if `## Recheck and resolution records` already
+  carries this session's findings, stop. For other types, if `## Session corrections`
+  already carries them, stop.
 
 ## Evidence pack — facts first
 
@@ -30,31 +31,33 @@ right?".
 
 ## Verdict — per decision
 
-A **decision is one locked section**. The rung headers are the units; do not invent
-smaller ones.
+For `--type spec`, a **decision is one current claim id**. Explanation rungs stay
+non-normative. For system-design and architecture, a decision is one locked section.
 
 | verdict | when | what happens |
 |---|---|---|
-| `holds` | the evidence fits | no question; the section stays verbatim |
+| `holds` | the evidence fits | no question; the claim or section stays verbatim |
 | `strained` | not disproved, but doubtful or incomplete | asked, with the doubt named |
 | `broken` | the evidence contradicts it | asked, with the evidence quoted |
 
-Silence is not doubt. A decision the session never touched `holds` — do not manufacture a
-question to fill the page.
+Silence is not doubt. A decision the session never touched `holds`.
+
+A stale pointer is a recheck, not a claim status. If the pointed section changed and the
+claim still means the same thing, refresh the pointer and append a
+`## Recheck and resolution records` entry. If the meaning changed, supersede the old
+claim id: move it to the archive with `Status: superseded` and `Replaced by: <new id>`.
+Never edit the old claim in place. Never reuse an id.
 
 ## The round
 
 One annotate page, built with `../annotate/scripts/build-artifact.py`, using the rung
 markup (`.rung` / `data-rung` / `.answers[data-for]`).
 
-- One row per `strained` or `broken` decision. Order by blast radius — the decision that
-  changes the most downstream first.
+- One row per `strained` or `broken` decision. Order by blast radius.
 - Each row carries three lines, each its own anchor: the **locked answer**, **what the
   session showed**, and the **proposal** with `➡️`.
-- Buttons: `Accept →` (take the proposal) · `Keep locked` (the evidence is not enough) ·
-  `Option B` · `Other…`.
-- `holds` decisions collapse to one line at the bottom, so the reader sees what survived
-  as well as what moved.
+- Buttons: `Accept →` · `Keep locked` · `Option B` · `Other…`.
+- `holds` decisions collapse to one line at the bottom.
 
 `data-status="changed"` on a rewritten line; `data-status="new"` on a decision the lock
 never had.
@@ -63,28 +66,34 @@ never had.
 
 - **Rotate in place** (`lock.sh --force`) when the outcome holds and fewer than half the
   decisions change. Same type, same upstream, same referrers.
-- **Supersede** — a new doc with a back-reference — when the outcome, the scope, or the
-  contract changed. Keep the old doc locked; it records what was decided then.
+- **Supersede** a claim by archive + `Replaced by: <new id>` when that claim's meaning
+  changed. **Supersede** the doc with `Superseded by: <path or doc>` when the outcome,
+  the scope, or the contract changed. Keep the old doc locked.
 
-The contract rung is re-elicited only if the session changed the contract itself (a new
-referrer, a superseded upstream). Otherwise reuse the recorded one.
+The contract rung is re-elicited only if the session changed the contract itself.
+Otherwise reuse the recorded one.
 
 ## Record — the part that outlives the session
 
-Append one line per changed decision under `## Session corrections`, newest first, capped
-at 10:
+For `--type spec`, append pointer refreshes and agreement resolutions under
+`## Recheck and resolution records`. Records are append-only. Each entry has
+`claim_id`, `pointer_before`, `pointer_after`, `new_sha256`, `meaning_unchanged`,
+and `owner_approval`.
+
+For other types, append one line per changed section under `## Session corrections`,
+newest first, capped at 10:
 
 ```
 - <YYYY-MM-DD> · <section> · was: <old> · now: <new> · evidence: <the observation>
 ```
 
 Written by this skill, never by hand. A correction with no evidence line is a preference
-change, not a session finding — say so rather than filing it as one.
+change, not a session finding.
 
 ## Checklist before the lock rotates
 
-- [ ] every section has a verdict (`holds` / `strained` / `broken`)
+- [ ] every decision has a verdict (`holds` / `strained` / `broken`)
 - [ ] every `strained`/`broken` decision was asked, not assumed
-- [ ] every changed decision has a correction line with its evidence
-- [ ] no section was dropped — a decision that no longer applies is `N/A: <why>`
+- [ ] every changed spec claim is updated, superseded, or recorded
+- [ ] no current claim id was reused
 - [ ] the round's pasted answers resolved back to their anchors

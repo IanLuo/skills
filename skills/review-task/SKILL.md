@@ -1,6 +1,6 @@
 ---
 name: review-task
-description: Verify that a completed task's changes match its defining docs and task goal, independently of the developer's account. Builds a test matrix from the locked spec's acceptance criteria and runs it, then catches regressions, invariant violations, stale evidence, and code-health problems. Use for "review this diff", "verify this is done", "check this against the spec", "test the code against the spec", "did I miss anything", "is this ready to merge". Do NOT use to write or fix the code (dev-task).
+description: Verify that a completed task's changes match its defining docs and task goal, independently of the developer's account. Builds a review matrix from locked spec claim blocks and runs it, then catches regressions, invariant violations, stale evidence, and code-health problems. Use for "review this diff", "verify this is done", "check this against the spec", "test the code against the spec", "did I miss anything", "is this ready to merge". Do NOT use to write or fix the code (dev-task).
 metadata:
   audience: personal
   domain: development
@@ -8,114 +8,124 @@ metadata:
 
 # review-task
 
-Use this to verify that completed or in-progress work matches its defining docs and
-task goals, and that its structure clears the house bar. It finds problems; it does not
-rewrite code.
+Verify that the work matches its locked docs. Find problems; do not rewrite code.
 
 ## Start
 
-1. Read `AGENTS.md` once — invariants, commands, test/build commands. Reference it in
-   every check; don't re-read per check.
-2. Find locked docs on disk: `grep -rl '<!-- specs:locked:\|<!-- design:locked:' *.md`.
-   If a defining doc the diff touches is absent, report "no locked doc for `<area>`;
-   can't verify fidelity, only invariants." Don't guess a path.
-3. **Standalone.** You test the spec against the code, not the developer's account of it.
-   - Do not read the dev's plan, notes, report, or transcript as evidence. The spec and the
-     diff are your inputs.
-   - A claimed passing run is not evidence. Re-run every command you rely on, yourself.
-   - If the only way to check a row is the dev's own test, run that test in a clean state
-     and treat it as one row among many, not proof of the whole.
+1. Read `AGENTS.md` once.
+2. Load locked docs from the **base branch**, never from the working tree.
+   List `.md` paths with `git grep -l '<!-- specs:locked:\|<!-- design:locked:' <base> -- '*.md'`.
+   Ignore a marker that appears only inside a fenced code block. Read each file with
+   `git show <base>:<path>`. Never open that path from the working tree.
+   Load every active locked `type=spec` that is not `Superseded by:`, including
+   `Recheck and resolution records`, and the pointed system-design, architecture, and
+   visual-design docs. Zero active specs → `not_run`. Multiple active locked
+   `type=spec` docs are valid and all of them must be graded. Multiple active locked
+   docs sharing a pointed `type=` (`system-design`, `architecture`, `visual-design`)
+   fail closed (`not_run`) only when a pointer uses a bare logical name.
+   Explicit repo-relative file paths remain valid. The branch under test never picks a subset.
+3. Standalone. Do not treat the developer's plan, notes, or claimed runs as evidence.
+   Re-run every command yourself. Hard refusals: no `--skip`, no `--assume-pass`, no
+   "blocked twice then allow", and no author-reported exit codes.
+   Sync rule: never rewrite the spec to match code. A mismatch is a bug, or an intent
+   change that re-opens `specs` and supersedes the old claim id.
 
 ## Work
 
-### 1. Build the matrix from the spec
+### 1. Matrix
 
-Before running anything, derive the checks. One row per acceptance criterion and per kept
-NFR in the locked spec:
+One row per current `(claim_id, scope)`:
 
-| spec id | what must be true | how you check it | result |
-|---|---|---|---|
-| AC1 | … | `<command>` / inspection / manual repro | … |
+| claim id | scope | what must be true | oracle | how you check it | result |
+|---|---|---|---|---|---|
+| AC-3 | unit | … | assertion | `<command>` | … |
 
-- Write the `how` yourself from the spec text. Do not copy the dev's commands — a check the
-  author designed tests the author's understanding, not the spec.
-- A row with no check you can run is `unverifiable`. Say so and say why; do not mark it pass.
-- The spec's Gherkin or Given/When/Then lines become the test cases directly.
+Write `how` from the claim's Rule, Pass, Reject, Verify, and Points to. Do not copy the
+developer's commands. Pass and Reject are the test cases.
 
-### 2. Gather context
+Pointer gate, before running a claim: walk every locked spec version in base-branch
+history from that claim's baseline lock to the base-branch tip. Resolve each `Points to`
+on the tip. The pointed section starts at its heading and runs through the text before
+the next heading of the same or higher level. Recompute SHA-256 of that section exactly
+as written, with no normalization. Require a matching recheck record for every updated
+or removed pointer. A matching record has `claim_id`, `pointer_before`,
+`pointer_after`, `new_sha256`, `meaning_unchanged: yes`, and `owner_approval`.
+`not_found` never clears. If a pointer is stale, missing, ambiguous, or unresolvable,
+or a required record is absent, the claim is `not_run`. It cannot be `not_impacted`.
+Never clear a stale claim yourself. Until a standalone verifier CLI exists, do this
+gate yourself from the base-branch files; a hash you cannot recompute is `not_run`.
 
-Three inputs every review needs:
-- **Defining docs** — locked docs (found at Start) plus the `AGENTS.md` you already read.
-- **Actual changes** — `git diff` against the base. Capture file list, line-level diffs,
-  untracked files.
-- **Your own runs** — the project's test/build commands from `AGENTS.md`, fresh, plus each
-  row's `how` check. If the diff has no runtime surface (docs/config-only), skip the run and
-  say so.
+### 2. Context
 
-### 3. Execute the matrix
+- Defining docs from the base branch, plus `AGENTS.md`.
+- The merged diff against the base.
+- Your own runs in a clean worktree of the exact merged commit, inside the pinned
+  environment (`flake.lock` hash recorded).
 
-Run every row independently. A row passes on its own output, not because a neighbouring row
-passed. Record the command and the result for each row.
+### 3. Execute
+
+Run every row independently. Grade per `(claim_id, scope)`. Continue later tiers after
+an earlier failure so every failure is reported. Tier order: cheap checks, then
+invariants, then E2E. UI is a required scope.
+Interim gate mode is `enforce` unless a base-branch policy file marks that
+`(claim_id, scope)` `observe`. If base-branch `verifier.toml` exists at the repo root,
+each entry names `claim_id`, `scope`, `oracle`, `command`, `tier`, and `gate`
+(`observe` or `enforce`), plus the backend or environment the check requires. A UI
+screenshot entry names the locked visual design that owns browser, fonts, and platform.
+
+Until a standalone verifier CLI exists, label every result **`provisional`**.
+Record, per check: claim id, scope, oracle, `double allowed` and contract-check
+evidence if yes, base-branch tip SHA, merged commit SHA, pinned environment
+(`flake.lock` hash; plus browser, fonts, and platform for a UI screenshot), verbatim
+command, exit code, saved raw log path, and counterexample/diff path on `fail`.
+A `provisional` result is never a signed receipt, never a verifier `pass`, and never
+satisfies an automated merge gate.
+
+A required runnable scope cannot be replaced by review or manual. `double allowed`
+defaults to no for integration. If it is `no`, a mock does not satisfy the claim. If it
+is `yes`, a separate contract check must show the double matches the real dependency;
+without that check the claim is `not_run`. A UI screenshot in the wrong rendering
+environment is `not_run`.
 
 ### 4. Compare
 
-| What to check | How |
+| What | How |
 |---|---|
-| Spec conformance | The matrix above. This is the primary result, not one row among many. |
-| Goal vs diff | Does the diff implement what was intended? Missing pieces? Extras? |
-| Invariants | Did any change touch a hot-invariant boundary from `AGENTS.md`? Is it preserved? |
-| Docs fidelity | Design: does output match `design-system.md` tokens/typography/components/concepts? Dev: does the implementation follow the spec/ADR? |
-| Regressions | Did your own run break anything new — vs. the base commit, not vs. the dev's claimed run? |
-| Code health | Run every check in `../dev-task/references/code-quality.md` over the same diff. Structure only — the file names its own scope limits. |
+| Spec conformance | the matrix |
+| Goal vs diff | missing pieces, extras |
+| Invariants | `AGENTS.md` hot invariants |
+| Docs fidelity | locked visual design baselines, viewports, rendering environment |
+| Regressions | your run vs the base commit |
+| Code health | `../dev-task/references/code-quality.md` |
+
+Look for behavior the spec never named. Design fidelity of screens no claim points at
+stays in review.
 
 ### 5. Classify
 
-- **✅ matches** — spec row checked, and the check passed on your own run.
-- **⚠️ gap** — docs say X but diff doesn't implement it (or differs with no recorded decision).
-- **🔴 regression** — test broke, invariant violated, or build fails.
-- **🟡 quality** — works and matches docs, but the structure makes the next change harder
-  (change amplification, speculation, orphan, swallowed error, wrong seam). Cite `file:line`.
-- **❓ uncertain** — docs are silent, change is ambiguous, or can't verify without user.
+- **✅ matches** — `pass` on your own run
+- **⚠️ gap** — docs say X, diff does not
+- **🔴 regression** — test, invariant, or build broke
+- **🟡 quality** — works, but the next change is harder. Cite `file:line`
+- **❓ uncertain** — silent docs, or `not_run`
 
-Run the matrix and all six comparison rows in this one context over the gathered inputs —
-do not fan out per dimension. Every dimension needs the same full diff and docs, so
-subagents would only re-gather what you already hold. Only for a very large diff, delegate
-**file slices** (each slice runs the matrix and comparisons on its files) to subagents;
-hand each slice its diff and doc paths — never let a subagent re-run the suite or
-re-discover docs. Synthesize the verdicts.
+Verdicts: `pass` | `fail` | `not_run` | `not_impacted`. `not_impacted` needs a reason
+tied to the merged diff and the claim's scope. Per-claim rollup: `fail` if any required
+scope failed; else `not_run` if any required scope is `not_run`; else `not_impacted`
+only if every required scope is valid `not_impacted`; else `pass`.
+`observe` is a gate mode, not a verdict. An observed `fail` or `not_run` does not block
+a clean verdict. A stale pointer blocks a clean verdict even in `observe` mode.
 
 ## Done
 
-- **Report the matrix.** Every row gets pass, fail, or `unverifiable` with a reason. A
-  review is not clean while any acceptance criterion is unmet or unchecked.
-- Every claim checked against actual diff and your own fresh runs, with a verdict per
-  finding.
-- **Route non-clean findings back to the owning skill:**
-  - ⚠️ gap in spec/PRD/architecture fidelity → re-run `specs` on the relevant rung, or `dev-task` to close the gap.
-  - ⚠️ gap in design fidelity → re-run `design-task` to reconcile the artifact.
-  - 🔴 regression or invariant violation → re-run `dev-task` to fix.
-  - 🟡 quality finding → re-run `dev-task` to restructure, behavior-preserving with tests
-    staying green. Quality findings never block a correctness verdict — report both.
-  - Tell the user which skill to re-run and why.
+- Report the matrix. Interim results are `provisional`. A review is not clean while any
+  enforced current claim is `fail` or `not_run`.
+- Route findings: spec gap → `specs` or `dev-task`; design gap → `design-task`;
+  regression → `dev-task`; quality → `dev-task`. Quality findings do not block a
+  correctness verdict.
 
-### Verification evidence
+Good evidence: verbatim command, exit code, and saved raw log at the merged `<sha>`,
+labeled `provisional`. Not evidence: "looks fine", a stale run, author-reported exit
+codes.
 
-Good: `npm test` passes all tests at `<sha>`. `git diff main...HEAD --stat` shows files
-within goal scope. `design-system.md` tokens match rendered output. `AGENTS.md` hot
-invariant preserved.
-
-Not evidence: "I read the diff and it looks fine." A stale test run from before the
-change. Design fidelity assertions without comparing actual rendered output against
-the artifact.
-
-## What this skill does NOT cover
-
-- **Rewriting the code** — this skill reports 🟡 quality findings; fixing them is a
-  `dev-task`. It does not restructure anything itself.
-- **Style and formatting** — the repo's linter/formatter and `AGENTS.md` own that.
-- **Correctness bugs the docs don't name, and performance work** — separate tasks with
-  their own gates.
-- **Running the app to see it work** — use `/verify`.
-- **Security review** — use `/security-review`.
-- **Design critique** (does it look good?) — part of `/design-task`'s own verification;
-  this skill only checks fidelity to the artifact.
+This skill does not rewrite code, own style, or replace `/verify` or `/security-review`.

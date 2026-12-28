@@ -8,53 +8,44 @@ metadata:
 
 # design-task
 
-Use this for visual, product, or interface design work where taste decisions need to
-survive across implementation sessions.
+Visual, product, or interface design whose decisions must survive across sessions.
 
 ## Start
 
 1. Read `AGENTS.md` before editing.
-2. Find locked docs on disk: `grep -rl '<!-- specs:locked:' *.md`. If a needed
-   upstream doc (PRD, architecture) is absent, flag it and ask before committing
-   a direction. Don't silently assume product intent.
+2. Load locked docs from the **base branch**, never from the working tree.
+   List `.md` paths with `git grep -l '<!-- specs:locked:' <base> -- '*.md'`.
+   Ignore a marker that appears only inside a fenced code block. Read each file with
+   `git show <base>:<path>`. Never open that path from the working tree.
+   If a needed upstream spec or architecture doc is absent, flag it and ask before
+   committing a direction.
 
 ## Work
 
-### Elicit before committing
+Ask only when a missing answer would change the result: audience, category, tone, brand,
+references, typography, color, density, accessibility, device targets. Otherwise label
+the assumption and continue.
 
-Capture: audience, product category, emotional tone, brand constraints, reference
-products, typography, color/density/accessibility, device targets. Ask the user only
-when a missing answer would materially change the result. Otherwise make a labeled
-assumption and continue.
+Record decisions in the visual design artifact, usually `design-system.md`:
 
-### Build the design artifact
-
-Record decisions in a durable design artifact, usually `design-system.md`:
 - design goals and accepted references
-- palette tokens and contrast notes
-- typography scale
-- spacing/radius/elevation tokens
+- palette, typography, spacing, radius, elevation
 - component inventory and states
+- screenshot baselines
+- viewports those baselines were made at
+- rendering environment: browser, fonts, and platform
 
-Treat accepted visual concepts as **frozen inputs**. Do not take creative liberties
-after acceptance unless the user reopens the direction.
-
-For multi-screen/component tasks, fan out subagents in parallel, then integrate into one artifact.
+Accepted concepts are frozen inputs. Point at spec claim ids for behavior; do not restate
+product behavior. Put a blank line before any `---` divider.
 
 ## Done
 
-- A design task is verified only when evidence exists: screenshot review, accepted
-  concept image, visual regression check, or explicit user approval.
-- When verified, stamp a lock marker as the first line of the design artifact:
-  `<!-- design:locked:<git sha> <date> -->`. This is the freeze signal — dev-task checks
-  for it before implementing. Re-run design-task to update (overwrite the old marker).
-- The design artifact follows the house agent-oriented doc format — bullets only,
-  completeness via checklist, explicit `N/A:`, freshness stamp. See
-  `../skill-man/references/doc-format.md`.
+- Verified only with a screenshot review, accepted concept, visual regression check, or
+  explicit user approval.
+- Stamp `<!-- design:locked:<git sha> <date> type=visual-design -->` as the first line.
+  Store baselines, viewports, and the rendering environment in this locked visual design.
+- House format: [../skill-man/references/doc-format.md](../skill-man/references/doc-format.md).
 
-### Verification evidence
-
-Good: Screenshot reviewed at named viewport sizes. User explicitly approves a concept.
-Accessibility/contrast check results recorded.
-
-Not evidence: "Looks polished." "Modern and clean." An unreviewed screenshot.
+Good evidence: screenshot at named viewports in the recorded rendering environment.
+Not evidence: "looks polished", an unreviewed screenshot, or a comparison in a different
+rendering environment.

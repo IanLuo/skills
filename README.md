@@ -27,10 +27,11 @@ init-context → specs → design-task → dev-task → review-task
 
 **Lock markers** freeze decisions so fresh agents don't re-litigate:
 - `<!-- specs:locked:<sha> <date> -->` on spec docs
-- `<!-- design:locked:<sha> <date> -->` on design-system.md
+- `<!-- design:locked:<sha> <date> type=visual-design -->` on design-system.md
 
-Consumer skills discover upstream docs by grepping lock markers on disk:
-`grep -rl '<!-- specs:locked:\|<!-- design:locked:' *.md`
+Consumer skills that grade a change load locked docs from the base-branch tip.
+List `.md` paths with `git grep -l '<!-- specs:locked:\|<!-- design:locked:' <base> -- '*.md'`,
+ignore fenced examples, and read each file with `git show <base>:<path>`.
 
 **review-task** closes the loop — ⚠️ gaps, 🔴 regressions, and 🟡 quality findings route
 back to the owning skill (specs, dev-task, or design-task) for follow-up. `dev-task`
@@ -43,10 +44,10 @@ the diff to it.
 |---|---|
 | **[grill](skills/grill/SKILL.md)** | Cross-cutting critical thinking — pressure-test ideas, offer alternatives, cite sources. Applies to every turn. |
 | **[init-context](skills/init-context/SKILL.md)** | One-shot bootstrap of agent working context. Writes `AGENTS.md` (a compact index: Intent, run/build/test, hot invariants, architecture elevator, deeper docs). Rerunnable — re-derives from a fresh survey. |
-| **[specs](skills/specs/SKILL.md)** | Interactive elicitation — one rung at a time — that locks decisions into a durable formal spec (problem/who, scope+flow, acceptance criteria, KPIs, NFRs, assumptions, data, rollback/recovery, security, verification), plus system-design and architecture docs. On re-entry, shows the locked doc and re-elicits only what changed. |
+| **[specs](skills/specs/SKILL.md)** | Interactive elicitation — one rung at a time — that locks decisions into a durable formal spec (problem/who, scope+flow, claim blocks, KPIs, NFRs, assumptions, data, rollback/recovery, security), plus system-design and architecture docs. On re-entry, shows the locked doc and re-elicits only what changed. |
 | **[design-task](skills/design-task/SKILL.md)** | Visual/product/interface design with elicitation, tokens, component inventory, concept acceptance, and fidelity evidence. Locks `design-system.md` when verified. |
 | **[dev-task](skills/dev-task/SKILL.md)** | Software development with TDD/BDD, the code-health bar (`references/code-quality.md`), implementation, and verification. One dev-task = one deliverable. Checks for locked upstream docs before starting. |
-| **[review-task](skills/review-task/SKILL.md)** | Code-health gate — verify that a completed task's changes match its defining docs, and that their structure clears the house bar. Catch regressions, invariant violations, stale evidence, and quality problems. Routes findings back to the owning skill. |
+| **[review-task](skills/review-task/SKILL.md)** | Code-health gate — verify that a completed task's changes match locked claim blocks loaded from the base branch, and that their structure clears the house bar. Catch regressions, invariant violations, stale evidence, and quality problems. Routes findings back to the owning skill. |
 | **[handoff](skills/handoff/SKILL.md)** | Extract a verified, facts-only session summary so a fresh session can resume without guessing. Chains across multi-session work streams; archives prior handoffs to `.agents/handoff-history/`. |
 | **[herdr](skills/herdr/SKILL.md)** | Control the herdr terminal workspace manager — spawn agents in panes, submit prompts, wait for results, read output, clean up. Agent-agnostic. External agents in panes. |
 | **[herdr-layout](skills/herdr-layout/SKILL.md)** | Shape the Herdr **desktop app** window — spaces, tabs and panes; split, zoom, swap, settle, move, rename, close; the layout files; and the `hc` calls that find and free the terminals behind them. `herdr-app ls/status/commands/shot`. Not the old TUI. |

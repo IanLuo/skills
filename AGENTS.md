@@ -89,9 +89,10 @@ tests/           — validation fixture tests + upstream-conformance cross-check
 ```
 
 The core pipeline is: init-context → specs → design-task → dev-task → review-task.
-Lock markers (`<!-- specs:locked:... -->`, `<!-- design:locked:... -->`) freeze decisions;
-consumer skills discover upstream docs by grepping for them. Deploy uses symlinks — edits are
-live immediately.
+Lock markers (`<!-- specs:locked:... -->`, `<!-- design:locked:... -->`) freeze decisions.
+Consumer skills that grade a change load those locked docs from the base-branch tip, never
+from the working tree of the change under test. Deploy uses symlinks — edits are live
+immediately.
 
 ## Deeper docs
 
