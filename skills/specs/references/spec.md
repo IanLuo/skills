@@ -50,7 +50,10 @@ record for a current claim. Each record has `claim_id`, `pointer_before`, `point
 `new_sha256`, `meaning_unchanged: yes`, and `owner_approval`. For an added or changed
 pointer, `pointer_after` is the exact `document#section` and `new_sha256` is that
 section's hash. For a removed pointer (including a claim changed to `Points to: none`),
-`pointer_after: none` and `new_sha256: n/a`. One record covers one changed pointer.
+`pointer_after: none` and `new_sha256: n/a`. When a pointer disappears only because a
+matching record names it as `pointer_before` and its replacement as `pointer_after`,
+that one record covers the replacement; the disappearance is not also a removal
+requiring a separate `pointer_after: none` record. One record covers one changed pointer.
 `not_found` never clears a claim, and `meaning_unchanged: no` does not clear one; it is
 an intent change: supersede the old claim id with `Replaced by: <new id>`.
 

@@ -81,8 +81,11 @@ For `--type spec`, append pointer refreshes and agreement resolutions under
 `claim_id`, `pointer_before`, `pointer_after`, `new_sha256`, `meaning_unchanged: yes`,
 and `owner_approval`. For a changed pointer, `pointer_after` is the exact
 `document#section` and `new_sha256` its recomputed SHA-256. For a removed pointer
-(including `Points to: none`), `pointer_after: none` and `new_sha256: n/a`. One record
-covers one pointer; `not_found` never clears.
+(including `Points to: none`), `pointer_after: none` and `new_sha256: n/a`. When a
+pointer disappears only because a matching record names it as `pointer_before` and
+its replacement as `pointer_after`, that one record covers the replacement; the
+disappearance is not also a removal requiring a separate `pointer_after: none`
+record. One record covers one pointer; `not_found` never clears.
 
 For other types, append one line per changed section under `## Session corrections`,
 newest first, capped at 10:

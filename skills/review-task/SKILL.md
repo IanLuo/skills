@@ -59,10 +59,10 @@ Pointer gate, before running a claim:
   metadata, not section content; front matter closes with `---` or `...`;
   unclosed front matter is `not_run`. A table separator row is not a setext underline,
   and `---` directly under a paragraph is a level 2 setext heading. Match the name after
-  `#` against `github-slugger` 2.0.0 `slug()` of
-  each top-level heading's rendered text, evaluated per heading with no duplicate
-  `-1`/`-2` suffixes; matching ignores heading level, and no match or more than one match
-  is `not_run`. Recompute SHA-256 of the section exactly as written, with no
+  `#` against `github-slugger` 2.0.0 `slug()` of each top-level heading's rendered text
+  as defined in [spec.md](../specs/references/spec.md), evaluated per heading with no
+  duplicate `-1`/`-2` suffixes; matching ignores heading level, and no match or more than
+  one match is `not_run`. Recompute SHA-256 of the section exactly as written, with no
   normalization.
 - **Walk history.** Walk every locked spec version in base-branch history from the
   claim's baseline lock to the tip. The baseline is the lock that first introduced the
@@ -73,10 +73,13 @@ Pointer gate, before running a claim:
   matching record in `Recheck and resolution records` on the tip: `claim_id`,
   `pointer_before` (`none` if added), `pointer_after` (removed: `none`), `new_sha256`
   (removed: `n/a`), `meaning_unchanged: yes`, and `owner_approval`. Changing `Points to:`
-  to `none` removes every pointer. A changed pointer's `pointer_after` must still be the
-  current pointer unless a later recorded change replaced it; the latest record for the
-  current pointer matches the recomputed hash. `not_found` never clears, and one record
-  covers one pointer.
+  to `none` removes every pointer. When a pointer disappears only because a matching
+  record names it as `pointer_before` and its replacement as `pointer_after`,
+  that one record covers the replacement; the disappearance is not also a removal
+  requiring a separate `pointer_after: none` record. A changed pointer's
+  `pointer_after` must still be the current pointer unless a later recorded change
+  replaced it; the latest record for the current pointer matches the recomputed hash.
+  `not_found` never clears, and one record covers one pointer.
 - **Fail closed.** If a pointer is stale, missing, ambiguous, or unresolvable, or any
   updated or removed pointer lacks its matching record, the claim is `not_run`. It
   cannot be `not_impacted`. Never clear a stale claim yourself. Until a standalone
@@ -95,14 +98,17 @@ Pointer gate, before running a claim:
 Run every row independently. Grade per `(claim_id, scope)`. Continue later tiers after
 an earlier failure so every failure is reported. Tier order: cheap checks, then
 invariants, then E2E. UI is a required scope, not a separate tier.
-Interim gate mode is `enforce` unless a base-branch policy file marks that
+Until a standalone verifier CLI exists, if base-branch `verifier.toml` is absent the
+reviewer writes and runs the command for each required runnable `(claim_id, scope)`
+itself. Interim gate mode is `enforce` unless a base-branch policy file marks that
 `(claim_id, scope)` `observe`. If base-branch `verifier.toml` exists at the repo root,
 each entry names `claim_id`, `scope`, `oracle`, `command`, `tier`, and `gate`
 (`observe` or `enforce`), plus the backend or environment the check requires. A UI
 screenshot entry names the locked visual design that owns browser, fonts, and platform.
 Grade manifest and policy edits against the copy already on the base branch; an edit
-takes effect only after it lands on the base branch with owner approval. A required
-`(claim_id, scope)` with no manifest entry is `not_run`.
+takes effect only after it lands on the base branch with owner approval. When
+base-branch `verifier.toml` exists, a required `(claim_id, scope)` with no
+manifest entry is `not_run`.
 
 Until a standalone verifier CLI exists, label every result **`provisional`**.
 Record, per check: claim id, scope, oracle, `double allowed` and contract-check
