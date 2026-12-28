@@ -31,6 +31,10 @@ def read(rel: str) -> str:
     return (REPO / rel).read_text()
 
 
+def collapsed(text: str) -> str:
+    return " ".join(text.split())
+
+
 def case_no_old_titles() -> None:
     for rel in SKILL_FILES:
         text = read(rel)
@@ -50,7 +54,7 @@ def case_specs() -> None:
     ladder = read("skills/specs/references/spec.md")
     if "**Claim blocks**" not in ladder:
         fail("r4", "rung 4 is not Claim blocks")
-    blob = (skill + ladder).lower()
+    blob = collapsed(skill + ladder).lower()
     for needle in (
         "fresh-context",
         "no human proofread",
@@ -67,11 +71,29 @@ def case_specs() -> None:
         "three non-goals",
         "sha-256",
         "double allowed",
+        "commonmark",
+        "github-slugger",
+        "front matter",
+        "unclosed front matter",
+        "pointer_after: none",
+        "new_sha256: n/a",
+        "meaning_unchanged: no",
+        "separate `pointer_after: none`",
+        "that one record covers the replacement",
     ):
         if needle not in blob:
             fail("specs", f"missing {needle!r}")
-    regrill = read("skills/specs/references/regrill.md").lower()
-    for needle in ("claim id", "replaced by", "recheck and resolution records"):
+    regrill = collapsed(read("skills/specs/references/regrill.md")).lower()
+    for needle in (
+        "claim id",
+        "replaced by",
+        "recheck and resolution records",
+        "pointer_after: none",
+        "new_sha256: n/a",
+        "not_found",
+        "separate `pointer_after: none`",
+        "that one record covers the replacement",
+    ):
         if needle not in regrill:
             fail("regrill", f"regrill.md missing {needle!r}")
     if "a **decision is one locked section**" in read("skills/specs/references/regrill.md"):
@@ -117,9 +139,28 @@ def case_dev_review_design() -> None:
         "double allowed",
         "contract check",
         "sha-256",
+        "commonmark",
+        "github-slugger",
+        "front matter",
+        "unclosed front matter",
+        "baseline lock",
+        "owner approval",
+        "not a separate tier",
+        "human-recorded evidence",
+        "when base-branch `verifier.toml` exists",
+        "no manifest entry is `not_run`",
+        "separate `pointer_after: none`",
+        "that one record covers the replacement",
+        "../specs/references/spec.md",
     ):
-        if needle not in review.lower() and needle not in review:
+        haystack = collapsed(review)
+        if needle not in haystack.lower() and needle not in haystack:
             fail("review", f"missing {needle!r}")
+    if "A required `(claim_id, scope)` with no manifest entry is `not_run`." in collapsed(review):
+        fail(
+            "manifest_unscoped",
+            "review-task still treats a missing manifest entry as not_run without requiring base-branch verifier.toml",
+        )
     if "never a signed" not in review.lower() and "never a signed receipt" not in review.lower():
         fail("provisional", "review-task does not say provisional is never a signed receipt")
     if "specdoc.py" in review:

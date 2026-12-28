@@ -43,17 +43,48 @@ One row per current `(claim_id, scope)`:
 Write `how` from the claim's Rule, Pass, Reject, Verify, and Points to. Do not copy the
 developer's commands. Pass and Reject are the test cases.
 
-Pointer gate, before running a claim: walk every locked spec version in base-branch
-history from that claim's baseline lock to the base-branch tip. Resolve each `Points to`
-on the tip. The pointed section starts at its heading and runs through the text before
-the next heading of the same or higher level. Recompute SHA-256 of that section exactly
-as written, with no normalization. Require a matching recheck record for every updated
-or removed pointer. A matching record has `claim_id`, `pointer_before`,
-`pointer_after`, `new_sha256`, `meaning_unchanged: yes`, and `owner_approval`.
-`not_found` never clears. If a pointer is stale, missing, ambiguous, or unresolvable,
-or a required record is absent, the claim is `not_run`. It cannot be `not_impacted`.
-Never clear a stale claim yourself. Until a standalone verifier CLI exists, do this
-gate yourself from the base-branch files; a hash you cannot recompute is `not_run`.
+Pointer gate, before running a claim:
+- **Resolve.** Resolve each `Points to` document on the base-branch tip. A bare logical
+  name resolves to the single active locked doc of that `type=`; zero or several active
+  candidates is `not_run`. An explicit repo-relative path marked `Superseded by:` follows
+  the link forward to a locked, non-superseded target; a loop, `N/A`, missing, or
+  unlocked target is `not_run`.
+- **Locate and hash.** The pointed section starts at its heading and runs through the
+  text before the next heading of the same or higher level (or document end). Only
+  top-level CommonMark 0.31.x headings count: headings inside fenced or indented code
+  blocks, HTML blocks or comments, block quotes, or list items are content. ATX headings
+  allow 0–3 leading spaces and need a space, tab, or line end after `#`; setext headings
+  have an underline of only `=` or only `-` (0–3 leading spaces, trailing spaces or tabs
+  allowed). YAML front matter at the top (line 1 or after leading HTML comment lines) is
+  metadata, not section content; front matter closes with `---` or `...`;
+  unclosed front matter is `not_run`. A table separator row is not a setext underline,
+  and `---` directly under a paragraph is a level 2 setext heading. Match the name after
+  `#` against `github-slugger` 2.0.0 `slug()` of each top-level heading's rendered text
+  as defined in [spec.md](../specs/references/spec.md), evaluated per heading with no
+  duplicate `-1`/`-2` suffixes; matching ignores heading level, and no match or more than
+  one match is `not_run`. Recompute SHA-256 of the section exactly as written, with no
+  normalization.
+- **Walk history.** Walk every locked spec version in base-branch history from the
+  claim's baseline lock to the tip. The baseline is the lock that first introduced the
+  claim, or the baseline lock that introduced `Recheck and resolution records`,
+  whichever is later. The baseline lock and a new claim's initial pointers are not
+  pointer changes. A step compares one locked version with the one before it.
+- **Match records.** Every pointer added, changed, or removed in any step needs its own
+  matching record in `Recheck and resolution records` on the tip: `claim_id`,
+  `pointer_before` (`none` if added), `pointer_after` (removed: `none`), `new_sha256`
+  (removed: `n/a`), `meaning_unchanged: yes`, and `owner_approval`. Changing `Points to:`
+  to `none` removes every pointer. When a pointer disappears only because a matching
+  record names it as `pointer_before` and its replacement as `pointer_after`,
+  that one record covers the replacement; the disappearance is not also a removal
+  requiring a separate `pointer_after: none` record. A changed pointer's
+  `pointer_after` must still be the current pointer unless a later recorded change
+  replaced it; the latest record for the current pointer matches the recomputed hash.
+  `not_found` never clears, and one record covers one pointer.
+- **Fail closed.** If a pointer is stale, missing, ambiguous, or unresolvable, or any
+  updated or removed pointer lacks its matching record, the claim is `not_run`. It
+  cannot be `not_impacted`. Never clear a stale claim yourself. Until a standalone
+  verifier CLI exists, do this gate yourself from the base-branch files; a hash you
+  cannot recompute is `not_run`.
 
 ### 2. Context
 
@@ -66,12 +97,18 @@ gate yourself from the base-branch files; a hash you cannot recompute is `not_ru
 
 Run every row independently. Grade per `(claim_id, scope)`. Continue later tiers after
 an earlier failure so every failure is reported. Tier order: cheap checks, then
-invariants, then E2E. UI is a required scope.
-Interim gate mode is `enforce` unless a base-branch policy file marks that
+invariants, then E2E. UI is a required scope, not a separate tier.
+Until a standalone verifier CLI exists, if base-branch `verifier.toml` is absent the
+reviewer writes and runs the command for each required runnable `(claim_id, scope)`
+itself. Interim gate mode is `enforce` unless a base-branch policy file marks that
 `(claim_id, scope)` `observe`. If base-branch `verifier.toml` exists at the repo root,
 each entry names `claim_id`, `scope`, `oracle`, `command`, `tier`, and `gate`
 (`observe` or `enforce`), plus the backend or environment the check requires. A UI
 screenshot entry names the locked visual design that owns browser, fonts, and platform.
+Grade manifest and policy edits against the copy already on the base branch; an edit
+takes effect only after it lands on the base branch with owner approval. When
+base-branch `verifier.toml` exists, a required `(claim_id, scope)` with no
+manifest entry is `not_run`.
 
 Until a standalone verifier CLI exists, label every result **`provisional`**.
 Record, per check: claim id, scope, oracle, `double allowed` and contract-check
@@ -81,7 +118,9 @@ command, exit code, saved raw log path, and counterexample/diff path on `fail`.
 A `provisional` result is never a signed receipt, never a verifier `pass`, and never
 satisfies an automated merge gate.
 
-A required runnable scope cannot be replaced by review or manual. `double allowed`
+A required runnable scope cannot be replaced by review or manual. `review` is valid only
+when an independent reviewer checks that claim against this exact merged commit; `manual`
+only with human-recorded evidence tied to this exact merged commit. `double allowed`
 defaults to no for integration. If it is `no`, a mock does not satisfy the claim. If it
 is `yes`, a separate contract check must show the double matches the real dependency;
 without that check the claim is `not_run`. A UI screenshot in the wrong rendering
@@ -109,17 +148,21 @@ stays in review.
 - **🟡 quality** — works, but the next change is harder. Cite `file:line`
 - **❓ uncertain** — silent docs, or `not_run`
 
-Verdicts: `pass` | `fail` | `not_run` | `not_impacted`. `not_impacted` needs a reason
-tied to the merged diff and the claim's scope. Per-claim rollup: `fail` if any required
-scope failed; else `not_run` if any required scope is `not_run`; else `not_impacted`
-only if every required scope is valid `not_impacted`; else `pass`.
+Verdicts: `pass` | `fail` | `not_run` | `not_impacted`. `not_impacted` needs a valid
+reason tied to both the merged diff and the claim's scope; a missing or invalid reason
+is `not_run`. Per-claim rollup: `fail` if any required scope failed; else `not_run` if
+any required scope is `not_run`; else `not_impacted` only if every required scope is
+valid `not_impacted`; else `pass`.
 `observe` is a gate mode, not a verdict. An observed `fail` or `not_run` does not block
-a clean verdict. A stale pointer blocks a clean verdict even in `observe` mode.
+a clean verdict. A verdict is clean only when every enforced `(claim_id, scope)` check
+is `pass` or valid `not_impacted`; a stale or unresolvable pointer blocks a clean
+verdict whether its check is `enforce` or `observe`.
 
 ## Done
 
 - Report the matrix. Interim results are `provisional`. A review is not clean while any
-  enforced current claim is `fail` or `not_run`.
+  enforced `(claim_id, scope)` check is `fail` or `not_run`, or while a pointer is stale
+  or unresolvable.
 - Route findings: spec gap → `specs` or `dev-task`; design gap → `design-task`;
   regression → `dev-task`; quality → `dev-task`. Quality findings do not block a
   correctness verdict.
