@@ -46,7 +46,8 @@ A stale pointer is a recheck, not a claim status. If the pointed section changed
 claim still means the same thing, refresh the pointer and append a
 `## Recheck and resolution records` entry. If the meaning changed, supersede the old
 claim id: move it to the archive with `Status: superseded` and `Replaced by: <new id>`.
-Never edit the old claim in place. Never reuse an id.
+Never edit the old claim in place. Never reuse an id. A pointer that cannot be resolved
+stays `not_run`; a `not_found` record never clears it.
 
 ## The round
 
@@ -77,8 +78,11 @@ Otherwise reuse the recorded one.
 
 For `--type spec`, append pointer refreshes and agreement resolutions under
 `## Recheck and resolution records`. Records are append-only. Each entry has
-`claim_id`, `pointer_before`, `pointer_after`, `new_sha256`, `meaning_unchanged`,
-and `owner_approval`.
+`claim_id`, `pointer_before`, `pointer_after`, `new_sha256`, `meaning_unchanged: yes`,
+and `owner_approval`. For a changed pointer, `pointer_after` is the exact
+`document#section` and `new_sha256` its recomputed SHA-256. For a removed pointer
+(including `Points to: none`), `pointer_after: none` and `new_sha256: n/a`. One record
+covers one pointer; `not_found` never clears.
 
 For other types, append one line per changed section under `## Session corrections`,
 newest first, capped at 10:

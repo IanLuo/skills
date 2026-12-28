@@ -67,11 +67,25 @@ def case_specs() -> None:
         "three non-goals",
         "sha-256",
         "double allowed",
+        "commonmark",
+        "github-slugger",
+        "front matter",
+        "unclosed front matter",
+        "pointer_after: none",
+        "new_sha256: n/a",
+        "meaning_unchanged: no",
     ):
         if needle not in blob:
             fail("specs", f"missing {needle!r}")
     regrill = read("skills/specs/references/regrill.md").lower()
-    for needle in ("claim id", "replaced by", "recheck and resolution records"):
+    for needle in (
+        "claim id",
+        "replaced by",
+        "recheck and resolution records",
+        "pointer_after: none",
+        "new_sha256: n/a",
+        "not_found",
+    ):
         if needle not in regrill:
             fail("regrill", f"regrill.md missing {needle!r}")
     if "a **decision is one locked section**" in read("skills/specs/references/regrill.md"):
@@ -117,6 +131,14 @@ def case_dev_review_design() -> None:
         "double allowed",
         "contract check",
         "sha-256",
+        "commonmark",
+        "github-slugger",
+        "front matter",
+        "unclosed front matter",
+        "baseline lock",
+        "owner approval",
+        "not a separate tier",
+        "human-recorded evidence",
     ):
         if needle not in review.lower() and needle not in review:
             fail("review", f"missing {needle!r}")

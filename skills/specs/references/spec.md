@@ -45,17 +45,45 @@ A superseded claim moves to an archive file with `Status: superseded` and
 its lock marker and carries `Superseded by: <path or doc>`.
 
 The locked spec also carries `## Recheck and resolution records` (`N/A: first lock, no
-pointer changes` on a first lock). Each record is append-only and has:
-`claim_id`, `pointer_before`, `pointer_after`, `new_sha256`, `meaning_unchanged: yes`,
-`owner_approval`. `not_found` never clears a claim. A later lock does not drop a record
-for a current claim.
+pointer changes` on a first lock). Records are append-only; a later lock does not drop a
+record for a current claim. Each record has `claim_id`, `pointer_before`, `pointer_after`,
+`new_sha256`, `meaning_unchanged: yes`, and `owner_approval`. For an added or changed
+pointer, `pointer_after` is the exact `document#section` and `new_sha256` is that
+section's hash. For a removed pointer (including a claim changed to `Points to: none`),
+`pointer_after: none` and `new_sha256: n/a`. One record covers one changed pointer.
+`not_found` never clears a claim, and `meaning_unchanged: no` does not clear one; it is
+an intent change: supersede the old claim id with `Replaced by: <new id>`.
 
-`Points to` records the SHA-256 of the pointed section only, exactly as written on the
-locked document. The section starts at its heading and runs through the text before the
-next heading of the same or higher level. No whitespace normalization. A logical name
-(`system-design`, `architecture`, `visual-design`) resolves to the single active locked
-doc of that `type=`. If several active docs share that type, the pointer must use an
-explicit repo-relative path.
+**Pointed documents.** `Points to` records the SHA-256 of the pointed section only,
+exactly as written on the locked document; no whitespace, line-ending, or other
+normalization. The section starts at its heading and runs through the text before the
+next heading of the same or higher level, or to the end of the document; a subsection is
+part of the section. Only top-level CommonMark 0.31.x headings count as boundaries:
+heading-like lines inside fenced code blocks, indented code blocks, HTML blocks, HTML
+comments, block quotes, or list items are content. An ATX heading has 0–3 leading spaces
+and needs a space, tab, or line end after its `#` marks. A setext heading has an underline
+of only `=` (level 1) or only `-` (level 2), with 0–3 leading spaces and optional trailing
+spaces or tabs. YAML front matter at the top (line 1 or directly after leading HTML
+comment lines such as a lock marker, with only optional blank lines between them) and
+closed by `---` or `...` is metadata, never a heading or part of a section;
+unclosed front matter fails closed. A table separator row
+is not a setext underline. A `---` directly under a paragraph is a level 2 setext
+heading, so put a blank line before any `---` divider.
+
+The name after `#` is matched against the exact return of `github-slugger` 2.0.0
+`slug()` on each top-level CommonMark heading's rendered text, evaluated freshly per
+heading (no stateful `-1`, `-2` duplicate suffixes). Rendered text strips inline Markdown
+syntax (keeping visible link text) and closing ATX `#` marks, and joins multi-line setext
+headings with one space. Matching ignores heading level. No match, or a name matching
+more than one heading, is not found and makes every claim pointing at it `not_run`
+("pointed section not found").
+
+A logical name (`system-design`, `architecture`, `visual-design`) resolves to the single
+active locked doc of that `type=` (not marked `Superseded by:`). If zero or several
+active docs share that type, a bare logical name fails closed (`not_run`); the pointer
+must use an explicit repo-relative path. An explicit path marked `Superseded by:` follows
+the link forward to a locked, non-superseded target; a loop, `N/A`, missing, or unlocked
+target is `not_run`.
 
 `double allowed` is `yes` or `no` for integration, otherwise `n/a`. Default is no.
 A double is usable only with a separate contract check that the double matches the real
