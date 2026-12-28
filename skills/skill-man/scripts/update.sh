@@ -2,7 +2,7 @@
 #
 # update.sh — search the authorized source (anthropics/skills) for skill-related
 # updates since the pinned ref, and report them. This is skill-man's `upstream update`
-# mode (SKILL.md §6).
+# mode (SKILL.md §5).
 #
 # Reports:
 #   1. Spec drift — is validate.py's pin behind upstream HEAD?
@@ -25,6 +25,18 @@ log() { printf '[skill-update] %s\n' "$*"; }
 # ── Pinned ref ─────────────────────────────────────────────────────────────
 PINED_SHA="$(grep -vE '^\s*#|^\s*$' "$UPSTREAM_FILE" 2>/dev/null | head -1 | tr -d '[:space:]')"
 [ -z "$PINED_SHA" ] && { log "✖ no pin in $UPSTREAM_FILE"; exit 1; }
+
+# ── Cross-check validate.py carries the same pin ──────────────────────────
+PIN_IN_VALIDATE="$(grep -oE 'SPEC_PINNED_REF = "[0-9a-f]{40}"' "$VALIDATE_PY" | grep -oE '[0-9a-f]{40}' || true)"
+if [ -z "$PIN_IN_VALIDATE" ]; then
+  log "⚠ could not find SPEC_PINNED_REF in validate.py — please add it"
+elif [ "$PIN_IN_VALIDATE" != "$PINED_SHA" ]; then
+  log "✖ pinned refs disagree:"
+  log "    .upstream:      $PINED_SHA"
+  log "    validate.py:    $PIN_IN_VALIDATE"
+  log "  Update them together when syncing."
+  exit 2
+fi
 
 # ── Upstream HEAD ──────────────────────────────────────────────────────────
 HEAD_SHA="$(git ls-remote https://github.com/anthropics/skills main 2>/dev/null | awk '{print $1}')"
