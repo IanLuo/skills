@@ -82,8 +82,10 @@ Pointer gate, before running a claim:
   `not_found` never clears, and one record covers one pointer.
 - **Fail closed.** If a pointer is stale, missing, ambiguous, or unresolvable, or any
   updated or removed pointer lacks its matching record, the claim is `not_run`. It
-  cannot be `not_impacted`. Never clear a stale claim yourself. Until a standalone
-  verifier CLI exists, do this gate yourself from the base-branch files; a hash you
+  cannot be `not_impacted`. Never clear a stale claim yourself. Run the gate with
+  `nix run github:IanLuo/spec-gate/37f78d42fc668a80d6bc4fe491e9595b36268850 -- pointers --base <ref>`
+  (add `--repo <path>` when not in the repo root; `--json` for schema
+  `spec-gate/pointers/v1`). Exit 0 is clean, 1 not clean, 2 could not run. A hash you
   cannot recompute is `not_run`.
 
 ### 2. Context
@@ -98,10 +100,10 @@ Pointer gate, before running a claim:
 Run every row independently. Grade per `(claim_id, scope)`. Continue later tiers after
 an earlier failure so every failure is reported. Tier order: cheap checks, then
 invariants, then E2E. UI is a required scope, not a separate tier.
-Until a standalone verifier CLI exists, if base-branch `verifier.toml` is absent the
+The CLI reads base-branch `verifier.toml`. If base-branch `verifier.toml` is absent the
 reviewer writes and runs the command for each required runnable `(claim_id, scope)`
-itself. Interim gate mode is `enforce` unless a base-branch policy file marks that
-`(claim_id, scope)` `observe`. If base-branch `verifier.toml` exists at the repo root,
+itself; manual review does not replace a required runnable scope. Interim gate mode
+is `enforce` unless a base-branch policy file marks that `(claim_id, scope)` `observe`. If base-branch `verifier.toml` exists at the repo root,
 each entry names `claim_id`, `scope`, `oracle`, `command`, `tier`, and `gate`
 (`observe` or `enforce`), plus the backend or environment the check requires. A UI
 screenshot entry names the locked visual design that owns browser, fonts, and platform.
@@ -110,7 +112,17 @@ takes effect only after it lands on the base branch with owner approval. When
 base-branch `verifier.toml` exists, a required `(claim_id, scope)` with no
 manifest entry is `not_run`.
 
-Until a standalone verifier CLI exists, label every result **`provisional`**.
+Run the verifier in a fresh checkout or merged worktree:
+`nix run github:IanLuo/spec-gate/37f78d42fc668a80d6bc4fe491e9595b36268850 -- verify --base <base> --head <head> --out <dir>`.
+It writes `run.json` plus per-check logs for schema `verification-run/v1` and exits 0
+clean, 1 not clean, 2 could not run. Label every result **`provisional`**: the record
+has no signed receipt yet. Publishing evidence pushes to the append-only
+`verification-records` branch with
+`nix run github:IanLuo/spec-gate/37f78d42fc668a80d6bc4fe491e9595b36268850 -- publish --out <dir>`,
+at record path `verification/runs/<merged_commit>/run.json`.
+The same CLI's `matrix --base <base> --head <head>` lists claims and bound/unbound
+checks (schema `spec-gate/matrix/v1`).
+
 Record, per check: claim id, scope, oracle, `double allowed` and contract-check
 evidence if yes, base-branch tip SHA, merged commit SHA, pinned environment
 (`flake.lock` hash; plus browser, fonts, and platform for a UI screenshot), verbatim
